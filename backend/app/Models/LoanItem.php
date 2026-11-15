@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +13,12 @@ class LoanItem extends Model
     public const CONDITION_DAMAGED = 'damaged';
 
     public const CONDITION_LOST = 'lost';
+
+    public const SETTLEMENT_RETURNED = 'returned';
+
+    public const SETTLEMENT_PAID = 'paid';
+
+    public const SETTLEMENT_REPLACED = 'replaced';
 
     protected $fillable = [
         'loan_id', 'book_id', 'returned_at', 'condition',
@@ -48,7 +53,7 @@ class LoanItem extends Model
         return $this->hasMany(Fine::class);
     }
 
-    public function scopeUnsettled(Builder $query): Builder
+    public function scopeUnsettled($query)
     {
         return $query->whereNull('settled_at');
     }

@@ -34,17 +34,17 @@ Diperbarui back-end setiap status endpoint berubah. Status: Belum / Siap / Sudah
 | /api/members/{member}/deactivate | PUT | Siap | Staf. MEMBER_HAS_ACTIVE_LOANS |
 | /api/members/{member}/activate | PUT | Siap | Staf |
 | /api/members/{member} | DELETE | Siap | Staf. IN_USE |
-| /api/loans | POST | Belum | Menunggu Tahap 4 |
-| /api/loans | GET | Belum | Menunggu Tahap 4 |
-| /api/loans/{loan} | GET | Belum | Menunggu Tahap 4 |
-| /api/loans/{loan}/handover | PUT | Belum | Menunggu Tahap 4 |
-| /api/loans/{loan}/return | PUT | Belum | Menunggu Tahap 4 |
-| /api/loans/{loan}/cancel | PUT | Belum | Menunggu Tahap 4 |
-| /api/loans/{loan}/pay | PUT | Belum | Menunggu Tahap 4 |
+| /api/loans | POST | Siap | Diuji manual (Tahap 4) |
+| /api/loans | GET | Siap | Diuji manual (Tahap 4) |
+| /api/loans/{loan} | GET | Siap | Diuji manual (Tahap 4) |
+| /api/loans/{loan}/handover | PUT | Siap | Diuji manual (Tahap 4) |
+| /api/loans/{loan}/return | PUT | Siap | Diuji manual (Tahap 4) |
+| /api/loans/{loan}/cancel | PUT | Siap | Diuji manual (Tahap 4) |
+| /api/loans/{loan}/pay | PUT | Siap | Diuji manual (Tahap 4) |
 | /api/loan-items/{loanItem}/replace | PUT | Belum | Fase 2 |
-| /api/loan-items/{loanItem}/condition | PUT | Belum | Menunggu Tahap 4 |
-| /api/fines | GET | Belum | Menunggu Tahap 4 |
-| /api/my/loans | GET | Belum | Menunggu Tahap 4 |
-| /api/my/quota | GET | Belum | Menunggu Tahap 4 |
-| /api/my/fines | GET | Belum | Menunggu Tahap 4 |
-| /api/dashboard/stats | GET | Belum | Menunggu Tahap 4 |
+| /api/loan-items/{loanItem}/condition | PUT | Siap | Diuji manual (Tahap 4) |
+| /api/fines | GET | Siap | Diuji manual (Tahap 4) |
+| /api/my/loans | GET | Siap | Diuji manual (Tahap 4) |
+| /api/my/quota | GET | Siap | Diuji manual (Tahap 4) |
+| /api/my/fines | GET | Siap | Diuji manual (Tahap 4) |
+| /api/dashboard/stats | GET | Siap | Diuji manual (Tahap 4) |
