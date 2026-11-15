@@ -1,17 +1,17 @@
 # Status Endpoint
 
 Diperbarui back-end setiap status endpoint berubah. Status: Belum / Siap / Sudah terintegrasi.
-"Diuji manual" berarti sudah dicoba lewat curl; tes Pest menyusul di Tahap 6.
+Status "Siap" berarti endpoint sudah lolos tes Pest (Tahap 6).
 
 | Endpoint | Method | Status | Catatan |
 |----------|--------|--------|---------|
-| /api/login | POST | Siap | Diuji manual (Tahap 2) |
-| /api/logout | POST | Siap | Diuji manual |
-| /api/me | GET | Siap | Diuji manual |
-| /api/me/password | PUT | Siap | Diuji manual |
+| /api/login | POST | Siap | Lolos tes Pest |
+| /api/logout | POST | Siap | Lolos tes Pest |
+| /api/me | GET | Siap | Lolos tes Pest |
+| /api/me/password | PUT | Siap | Lolos tes Pest |
 | /api/me/profile | PUT | Siap | Hanya anggota aktif |
-| /api/books | GET | Siap | Publik. Diuji manual |
-| /api/books/{book} | GET | Siap | Publik. Diuji manual |
+| /api/books | GET | Siap | Publik. Lolos tes Pest |
+| /api/books/{book} | GET | Siap | Publik. Lolos tes Pest |
 | /api/categories | GET | Siap | Publik, dengan books_count |
 | /api/library-info | GET | Siap | Publik |
 | /api/books | POST | Siap | Staf. SIMILAR_BOOK, confirm:true |
@@ -34,17 +34,17 @@ Diperbarui back-end setiap status endpoint berubah. Status: Belum / Siap / Sudah
 | /api/members/{member}/deactivate | PUT | Siap | Staf. MEMBER_HAS_ACTIVE_LOANS |
 | /api/members/{member}/activate | PUT | Siap | Staf |
 | /api/members/{member} | DELETE | Siap | Staf. IN_USE |
-| /api/loans | POST | Siap | Diuji manual (Tahap 4) |
-| /api/loans | GET | Siap | Diuji manual (Tahap 4) |
-| /api/loans/{loan} | GET | Siap | Diuji manual (Tahap 4) |
-| /api/loans/{loan}/handover | PUT | Siap | Diuji manual (Tahap 4) |
-| /api/loans/{loan}/return | PUT | Siap | Diuji manual (Tahap 4) |
-| /api/loans/{loan}/cancel | PUT | Siap | Diuji manual (Tahap 4) |
-| /api/loans/{loan}/pay | PUT | Siap | Diuji manual (Tahap 4) |
+| /api/loans | POST | Siap | Lolos tes Pest |
+| /api/loans | GET | Siap | Lolos tes Pest |
+| /api/loans/{loan} | GET | Siap | Lolos tes Pest |
+| /api/loans/{loan}/handover | PUT | Siap | Lolos tes Pest |
+| /api/loans/{loan}/return | PUT | Siap | Lolos tes Pest |
+| /api/loans/{loan}/cancel | PUT | Siap | Lolos tes Pest |
+| /api/loans/{loan}/pay | PUT | Siap | Lolos tes Pest |
 | /api/loan-items/{loanItem}/replace | PUT | Belum | Fase 2 |
-| /api/loan-items/{loanItem}/condition | PUT | Siap | Diuji manual (Tahap 4) |
-| /api/fines | GET | Siap | Diuji manual (Tahap 4) |
-| /api/my/loans | GET | Siap | Diuji manual (Tahap 4) |
-| /api/my/quota | GET | Siap | Diuji manual (Tahap 4) |
-| /api/my/fines | GET | Siap | Diuji manual (Tahap 4) |
-| /api/dashboard/stats | GET | Siap | Diuji manual (Tahap 4) |
+| /api/loan-items/{loanItem}/condition | PUT | Siap | Lolos tes Pest |
+| /api/fines | GET | Siap | Lolos tes Pest |
+| /api/my/loans | GET | Siap | Lolos tes Pest |
+| /api/my/quota | GET | Siap | Lolos tes Pest |
+| /api/my/fines | GET | Siap | Lolos tes Pest |
+| /api/dashboard/stats | GET | Siap | Lolos tes Pest |
