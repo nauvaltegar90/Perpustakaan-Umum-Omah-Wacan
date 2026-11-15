@@ -16,6 +16,12 @@ class BusinessRuleException extends Exception
         parent::__construct($message);
     }
 
+    /** BR-50: data masih direferensikan sehingga tidak boleh dihapus. */
+    public static function inUse(): self
+    {
+        return new self('IN_USE', 'Data tidak dapat dihapus karena masih digunakan.', 409);
+    }
+
     public function render()
     {
         // $extra digabung di level atas, misalnya "similar" untuk SIMILAR_BOOK.
