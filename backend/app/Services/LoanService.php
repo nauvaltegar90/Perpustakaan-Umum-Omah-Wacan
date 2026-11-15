@@ -275,6 +275,50 @@ class LoanService
         });
     }
 
+    // ------------------------------------------------------------ kadaluarsa
+
+    /**
+     * BR-37, BR-38 (Modul 17.3). Dipanggil command reservations:expire.
+     * Tiap pesanan memakai transaksi sendiri agar satu kegagalan tidak
+     * membatalkan yang lain; yang gagal dicoba lagi pada putaran berikutnya.
+     *
+     * @return int jumlah pesanan yang berhasil dikadaluarsakan
+     */
+    public function expireOverdue(): int
+    {
+        $ids = Loan::where('status', Loan::STATUS_RESERVED)
+            ->where('pickup_deadline', '<', now())
+            ->pluck('id');
+
+        $expired = 0;
+
+        foreach ($ids as $id) {
+            try {
+                $expired += DB::transaction(function () use ($id) {
+                    $loan = Loan::whereKey($id)->lockForUpdate()->first();
+
+                    // BR-38: periksa ulang setelah dikunci; yang baru diserahkan
+                    // atau dibatalkan dilewati.
+                    if (! $loan || $loan->status !== Loan::STATUS_RESERVED) {
+                        return 0;
+                    }
+
+                    foreach ($loan->items()->get() as $item) {
+                        Book::whereKey($item->book_id)->increment('available_copies');
+                    }
+
+                    $loan->update(['status' => Loan::STATUS_EXPIRED]);
+
+                    return 1;
+                });
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $expired;
+    }
+
     // ------------------------------------------------------------- pembantu
 
     private function reverseAndApplyStock(int $bookId, string $old, string $new): void
