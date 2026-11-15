@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\FineService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -25,7 +26,7 @@ class LoanItemResource extends JsonResource
                 : null,
             'settled_at' => $this->settled_at?->toDateString(),
             'settlement' => $this->settlement,
-            'running_late_fine' => 0, // [Fase 2] diisi di Tahap 11
+            'running_late_fine' => app(FineService::class)->runningLateFine($this->resource),
             'fines' => FineResource::collection($this->whenLoaded('fines')),
         ];
     }

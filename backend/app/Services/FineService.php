@@ -6,7 +6,7 @@ use App\Models\Fine;
 use App\Models\LoanItem;
 use Illuminate\Support\Carbon;
 
-/** BR-19 sampai BR-28 (Fase 1). */
+/** BR-19 sampai BR-28 (Fase 1 dan 2). */
 class FineService
 {
     public function __construct(private SettingService $settings) {}
@@ -32,17 +32,18 @@ class FineService
     }
 
     /**
-     * Membuat baris denda untuk satu buku yang baru dikembalikan.
-     * Fase 1: tanggal acuan denda terlambat selalu returned_at (BR-21).
+     * Denda untuk satu buku yang baru dikembalikan (BR-21, BR-27).
+     * - good: denda terlambat dihitung sampai returned_at.
+     * - damaged/lost: hanya denda kondisi. Denda terlambat belum dibuat
+     *   dan terus berjalan sampai buku diselesaikan (bayar atau pengganti).
      * Nominal disimpan sebagai hasil (BR-25).
      */
     public function createForItem(LoanItem $item): void
     {
-        if ($late = $this->lateFineFor($item, $item->returned_at)) {
-            $item->fines()->create([
-                'type' => Fine::TYPE_LATE,
-                'payment_status' => Fine::STATUS_UNPAID,
-            ] + $late);
+        if ($item->condition === LoanItem::CONDITION_GOOD) {
+            $this->createLateFineUntil($item, $item->returned_at);
+
+            return;
         }
 
         $byCondition = [
@@ -59,5 +60,35 @@ class FineService
                 'payment_status' => Fine::STATUS_UNPAID,
             ]);
         }
+    }
+
+    /** BR-21 [Fase 2]: baris denda terlambat dibuat sampai tanggal penyelesaian. */
+    public function createLateFineUntil(LoanItem $item, Carbon $reference): void
+    {
+        if ($late = $this->lateFineFor($item, $reference)) {
+            $item->fines()->create([
+                'type' => Fine::TYPE_LATE,
+                'payment_status' => Fine::STATUS_UNPAID,
+            ] + $late);
+        }
+    }
+
+    /**
+     * BR-27 [Fase 2]: perkiraan denda terlambat yang masih berjalan untuk buku
+     * rusak atau hilang yang belum selesai. Dihitung saat dibaca, tidak disimpan.
+     */
+    public function runningLateFine(LoanItem $item): int
+    {
+        if ($item->returned_at === null
+            || $item->settled_at !== null
+            || $item->condition === LoanItem::CONDITION_GOOD) {
+            return 0;
+        }
+
+        if (! $item->loan?->due_date) {
+            return 0;
+        }
+
+        return $this->lateFineFor($item, now())['amount'] ?? 0;
     }
 }
