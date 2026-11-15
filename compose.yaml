@@ -32,7 +32,6 @@ services:
     container_name: omah-wacan-backend
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /var/www/html
-    command: php artisan serve --host=0.0.0.0 --port=8000
     environment:
       TZ: Asia/Jakarta
       HOME: /tmp
@@ -47,6 +46,7 @@ services:
     dns:
       - 8.8.8.8
       - 1.1.1.1
+    command: php -S 0.0.0.0:8000 -t public public/index.php
 
   scheduler:
     profiles: ["scheduler"]
@@ -66,6 +66,6 @@ services:
     dns:
       - 8.8.8.8
       - 1.1.1.1
-
+      
 volumes:
   db_data:

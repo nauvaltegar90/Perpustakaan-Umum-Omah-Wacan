@@ -1,9 +1,16 @@
 <?php
 
+use App\Http\Middleware\EnsureMemberActive;
+use App\Http\Middleware\EnsureRole;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,11 +19,45 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {
-        //
+    ->withMiddleware(function (Middleware $middleware) {
+        $middleware->alias([
+            'role' => EnsureRole::class,
+            'member.active' => EnsureMemberActive::class,
+        ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
-        );
+    ->withExceptions(function (Exceptions $exceptions) {
+        // Seluruh galat selalu JSON, tidak pernah halaman HTML (Modul Bagian 10.1-10.2).
+        $exceptions->render(function (AuthenticationException $e, $request) {
+            return response()->json(['message' => 'Tidak terautentikasi.'], 401);
+        });
+
+        $exceptions->render(function (AuthorizationException $e, $request) {
+            return response()->json([
+                'message' => $e->getMessage() ?: 'Anda tidak memiliki akses ke fitur ini.',
+            ], 403);
+        });
+
+        $exceptions->render(function (ValidationException $e, $request) {
+            $first = $e->errors() !== [] ? current(current($e->errors())) : $e->getMessage();
+
+            return response()->json(['message' => $first, 'errors' => $e->errors()], 422);
+        });
+
+        $exceptions->render(function (NotFoundHttpException|ModelNotFoundException $e, $request) {
+            return response()->json(['message' => 'Data tidak ditemukan.'], 404);
+        });
+
+        $exceptions->render(function (TooManyRequestsHttpException $e, $request) {
+            return response()->json(['message' => 'Terlalu banyak percobaan. Coba lagi nanti.'], 429);
+        });
+
+        // Jatuh terakhir: BusinessRuleException sudah punya render() sendiri dan
+        // otomatis dipakai Laravel lebih dulu, jadi tidak perlu didaftarkan di sini.
+        $exceptions->render(function (Throwable $e, $request) {
+            if (config('app.debug')) {
+                return null; // biarkan Laravel menampilkan detail galat saat pengembangan.
+            }
+
+            return response()->json(['message' => 'Terjadi gangguan pada server.'], 500);
+        });
     })->create();
