@@ -3,16 +3,18 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\FineController;
 use App\Http\Controllers\Api\LibrarianController;
 use App\Http\Controllers\Api\LibraryInfoController;
+use App\Http\Controllers\Api\LoanController;
+use App\Http\Controllers\Api\LoanItemController;
 use App\Http\Controllers\Api\MemberController;
+use App\Http\Controllers\Api\MyController;
 use App\Http\Controllers\Api\SettingController;
 use Illuminate\Support\Facades\Route;
 
-/*
- * Pengelompokan dari terbuka ke paling terbatas (Modul Bagian 11.6).
- * Endpoint peminjaman, denda, dan dashboard ditambahkan di Tahap 4.
- */
+/* Pengelompokan dari terbuka ke paling terbatas (Modul Bagian 11.6). */
 
 // 1. Publik
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
@@ -27,13 +29,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/me/password', [AuthController::class, 'changePassword']);
 
-    // (GET /loans/{loan}, PUT /loans/{loan}/cancel — Tahap 4)
+    // Kepemilikan diperiksa LoanPolicy; non-pemilik mendapat 404.
+    Route::get('/loans/{loan}', [LoanController::class, 'show']);
+    Route::put('/loans/{loan}/cancel', [LoanController::class, 'cancel']);
 
     // 3. Anggota
     Route::middleware(['role:member', 'member.active'])->group(function () {
         Route::put('/me/profile', [AuthController::class, 'updateProfile']);
 
-        // (POST /loans, GET /my/loans, /my/quota, /my/fines — Tahap 4)
+        Route::post('/loans', [LoanController::class, 'store']);
+        Route::get('/my/loans', [MyController::class, 'loans']);
+        Route::get('/my/quota', [MyController::class, 'quota']);
+        Route::get('/my/fines', [MyController::class, 'fines']);
     });
 
     // 4. Staf (petugas dan admin)
@@ -52,7 +59,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/members/{member}/activate', [MemberController::class, 'activate']);
         Route::delete('/members/{member}', [MemberController::class, 'destroy']);
 
-        // (dashboard, peminjaman, denda — Tahap 4)
+        Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
+        Route::get('/loans', [LoanController::class, 'index']);
+        Route::put('/loans/{loan}/handover', [LoanController::class, 'handover']);
+        Route::put('/loans/{loan}/return', [LoanController::class, 'returnItems']);
+        Route::put('/loans/{loan}/pay', [LoanController::class, 'pay']);
+        Route::get('/fines', [FineController::class, 'index']);
+
+        // (PUT /loan-items/{loanItem}/replace — Fase 2, Tahap 11)
     });
 
     // 5. Admin
@@ -70,6 +84,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/librarians/{librarian}', [LibrarianController::class, 'update']);
         Route::delete('/librarians/{librarian}', [LibrarianController::class, 'destroy']);
 
-        // (koreksi kondisi buku — Tahap 4)
+        Route::put('/loan-items/{loanItem}/condition', [LoanItemController::class, 'updateCondition']);
     });
 });

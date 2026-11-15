@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\BusinessRuleException;
 use App\Http\Middleware\EnsureMemberActive;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -9,6 +10,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
@@ -26,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Pelanggaran aturan bisnis adalah balasan normal (409/422), bukan galat server.
+        $exceptions->dontReport(BusinessRuleException::class);
+
         // Seluruh galat selalu JSON, tidak pernah halaman HTML (Modul Bagian 10.1-10.2).
         $exceptions->render(function (AuthenticationException $e, $request) {
             return response()->json(['message' => 'Tidak terautentikasi.'], 401);
@@ -49,6 +54,20 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (TooManyRequestsHttpException $e, $request) {
             return response()->json(['message' => 'Terlalu banyak percobaan. Coba lagi nanti.'], 429);
+        });
+
+        // AuthorizationException diubah Laravel menjadi HttpException sebelum sampai ke sini
+        // (termasuk 404 dari LoanPolicy::denyAsNotFound), jadi ditangkap lewat interface-nya.
+        $exceptions->render(function (HttpExceptionInterface $e, $request) {
+            $message = match ($e->getStatusCode()) {
+                403 => 'Anda tidak memiliki akses ke fitur ini.',
+                404 => 'Data tidak ditemukan.',
+                default => null,
+            };
+
+            return $message === null
+                ? null
+                : response()->json(['message' => $message], $e->getStatusCode());
         });
 
         // Jatuh terakhir: BusinessRuleException sudah punya render() sendiri dan

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,7 +21,18 @@ class Loan extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** Status aktif (Modul 7.11). */
     public const STATUS_ACTIVE = [self::STATUS_RESERVED, self::STATUS_BORROWED];
+
+    /** Relasi yang dimuat agar LoanResource tidak memicu query berulang. */
+    public const WITH = [
+        'member.user',
+        'handedOverBy',
+        'items.book',
+        'items.receivedBy',
+        'items.fines.receivedBy',
+        'items.fines.loanItem',
+    ];
 
     protected $fillable = [
         'member_id', 'handed_over_by', 'reserved_at', 'pickup_deadline',
@@ -65,13 +75,13 @@ class Loan extends Model
         return $this->belongsToMany(Book::class, 'loan_items');
     }
 
-    public function scopeActive(Builder $query): Builder
+    public function scopeActive($query)
     {
         return $query->whereIn('status', self::STATUS_ACTIVE);
     }
 
-    /** Terlambat: borrowed dan due_date sebelum hari ini (Bagian 7.11). */
-    public function scopeLate(Builder $query): Builder
+    /** Terlambat = borrowed dan due_date sebelum hari ini (dihitung saat dibaca). */
+    public function scopeLate($query)
     {
         return $query->where('status', self::STATUS_BORROWED)
             ->where('due_date', '<', today()->toDateString());

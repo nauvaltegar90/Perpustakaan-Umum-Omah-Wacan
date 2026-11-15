@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,11 +13,11 @@ class Fine extends Model
 
     public const TYPE_LOST = 'lost';
 
-    public const PAYMENT_UNPAID = 'unpaid';
+    public const STATUS_UNPAID = 'unpaid';
 
-    public const PAYMENT_PAID = 'paid';
+    public const STATUS_PAID = 'paid';
 
-    public const PAYMENT_WAIVED = 'waived';
+    public const STATUS_WAIVED = 'waived';
 
     protected $fillable = [
         'loan_item_id', 'type', 'late_days', 'amount',
@@ -44,8 +43,8 @@ class Fine extends Model
         return $this->belongsTo(User::class, 'received_by');
     }
 
-    public function scopeUnpaid(Builder $query): Builder
+    public function scopeUnpaid($query)
     {
-        return $query->where('payment_status', self::PAYMENT_UNPAID);
+        return $query->where('payment_status', self::STATUS_UNPAID);
     }
 }
