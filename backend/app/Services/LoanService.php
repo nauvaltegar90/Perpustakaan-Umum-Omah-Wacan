@@ -12,7 +12,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-/** BR-01 sampai BR-18 dan BR-29 sampai BR-36 (Fase 1). */
+/** BR-01 sampai BR-18 dan BR-29 sampai BR-38 (Fase 1 dan 2). */
 class LoanService
 {
     public function __construct(
@@ -135,13 +135,14 @@ class LoanService
                 $condition = $row['condition'] ?? LoanItem::CONDITION_GOOD;
                 $good = $condition === LoanItem::CONDITION_GOOD;
 
-                // BR-15, BR-16, BR-17 [Fase 1]: semua item langsung selesai.
+                // BR-15, BR-16, BR-17 [Fase 2]: buku baik langsung selesai; buku
+                // rusak atau hilang menunggu pembayaran atau buku pengganti.
                 $item->update([
                     'returned_at' => $today,
                     'condition' => $condition,
                     'received_by' => $staff->id,
-                    'settled_at' => $today,
-                    'settlement' => $good ? LoanItem::SETTLEMENT_RETURNED : LoanItem::SETTLEMENT_PAID,
+                    'settled_at' => $good ? $today : null,
+                    'settlement' => $good ? LoanItem::SETTLEMENT_RETURNED : null,
                 ]);
 
                 // Tabel stok (Modul 7.7).
@@ -153,13 +154,7 @@ class LoanService
                 $this->fines->createForItem($item);
             }
 
-            // BR-18
-            if (! $loan->items()->whereNull('settled_at')->exists()) {
-                $loan->update([
-                    'status' => Loan::STATUS_RETURNED,
-                    'completed_at' => $today,
-                ]);
-            }
+            $this->syncLoanStatus($loan); // BR-18
 
             return $loan->refresh()->load(Loan::WITH);
         });
@@ -196,6 +191,19 @@ class LoanService
         return DB::transaction(function () use ($loan, $staff) {
             $loan = $this->lockLoan($loan);
 
+            // BR-31 [Fase 2]: buku rusak atau hilang yang belum selesai ikut
+            // diselesaikan; denda terlambat dihitung sampai hari ini lebih dulu.
+            $pending = LoanItem::where('loan_id', $loan->id)
+                ->whereNotNull('returned_at')
+                ->whereNull('settled_at')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($pending as $item) {
+                $item->setRelation('loan', $loan);
+                $this->fines->createLateFineUntil($item, now());
+            }
+
             $fines = Fine::unpaid()
                 ->whereIn('loan_item_id', LoanItem::where('loan_id', $loan->id)->select('id'))
                 ->lockForUpdate()
@@ -215,10 +223,77 @@ class LoanService
                 'received_by' => $staff->id,
             ]);
 
+            if ($pending->isNotEmpty()) {
+                LoanItem::whereIn('id', $pending->pluck('id'))->update([
+                    'settled_at' => today(),
+                    'settlement' => LoanItem::SETTLEMENT_PAID,
+                ]);
+            }
+
+            $this->syncLoanStatus($loan);
+
             return [
                 'loan' => $loan->load(Loan::WITH),
                 'total_paid' => (int) $fines->sum('amount'),
             ];
+        });
+    }
+
+    // ---------------------------------------------------------- buku pengganti
+
+    /**
+     * BR-32, BR-33 [Fase 2]: denda damaged atau lost menjadi waived, denda
+     * terlambat dibuat sampai hari ini dan tetap unpaid (K-24), stok bertambah 1.
+     */
+    public function replace(LoanItem $item, User $staff): LoanItem
+    {
+        return DB::transaction(function () use ($item, $staff) {
+            $item = LoanItem::whereKey($item->id)->lockForUpdate()->firstOrFail();
+            $loan = $this->lockLoan($item->loan);
+
+            $pending = $item->returned_at !== null
+                && $item->settled_at === null
+                && $item->condition !== LoanItem::CONDITION_GOOD;
+
+            if (! $pending) {
+                throw new BusinessRuleException(
+                    'INVALID_STATUS',
+                    'Buku ini tidak sedang menunggu penyelesaian.',
+                    409,
+                );
+            }
+
+            $book = Book::whereKey($item->book_id)->lockForUpdate()->firstOrFail();
+
+            if ($book->print_status === 'out_of_print') {
+                throw new BusinessRuleException(
+                    'OUT_OF_PRINT',
+                    'Buku ini sudah tidak diterbitkan, sehingga hanya dapat diselesaikan dengan pembayaran.',
+                    409,
+                );
+            }
+
+            $item->setRelation('loan', $loan);
+            $this->fines->createLateFineUntil($item, now());
+
+            Fine::where('loan_item_id', $item->id)
+                ->whereIn('type', [Fine::TYPE_DAMAGED, Fine::TYPE_LOST])
+                ->where('payment_status', Fine::STATUS_UNPAID)
+                ->update(['payment_status' => 'waived']);
+
+            $item->update(['settled_at' => today(), 'settlement' => 'replaced']);
+
+            Book::whereKey($item->book_id)->increment('total_copies');
+            Book::whereKey($item->book_id)->increment('available_copies');
+
+            $this->syncLoanStatus($loan);
+
+            Log::info('Buku pengganti diterima', [
+                'loan_item_id' => $item->id,
+                'staff_id' => $staff->id,
+            ]);
+
+            return $item->load(['book', 'receivedBy', 'loan', 'fines.loanItem']);
         });
     }
 
@@ -253,16 +328,19 @@ class LoanService
                 $this->reverseAndApplyStock($item->book_id, $old, $condition);
             }
 
+            $good = $condition === LoanItem::CONDITION_GOOD;
+
             $item->fines()->delete();
             $item->update([
                 'condition' => $condition,
-                'settlement' => $condition === LoanItem::CONDITION_GOOD
-                    ? LoanItem::SETTLEMENT_RETURNED
-                    : LoanItem::SETTLEMENT_PAID,
+                // [Fase 2] good langsung selesai; rusak atau hilang menunggu penyelesaian.
+                'settled_at' => $good ? $item->returned_at : null,
+                'settlement' => $good ? LoanItem::SETTLEMENT_RETURNED : null,
             ]);
 
             $item->setRelation('loan', $loan);
             $this->fines->createForItem($item);
+            $this->syncLoanStatus($loan);
 
             Log::info('Koreksi kondisi buku', [
                 'loan_item_id' => $item->id,
@@ -271,7 +349,7 @@ class LoanService
                 'admin_id' => $admin->id,
             ]);
 
-            return $item->load(['book', 'receivedBy', 'fines.loanItem']);
+            return $item->load(['book', 'receivedBy', 'loan', 'fines.loanItem']);
         });
     }
 
@@ -345,6 +423,18 @@ class LoanService
             (clone $book)->increment('available_copies');
         } else {
             (clone $book)->decrement('total_copies');
+        }
+    }
+
+    /** BR-18: transaksi returned bila semua buku selesai; dibuka lagi bila ada yang belum. */
+    private function syncLoanStatus(Loan $loan): void
+    {
+        $open = $loan->items()->whereNull('settled_at')->exists();
+
+        if (! $open && $loan->status === Loan::STATUS_BORROWED) {
+            $loan->update(['status' => Loan::STATUS_RETURNED, 'completed_at' => today()]);
+        } elseif ($open && $loan->status === Loan::STATUS_RETURNED) {
+            $loan->update(['status' => Loan::STATUS_BORROWED, 'completed_at' => null]);
         }
     }
 

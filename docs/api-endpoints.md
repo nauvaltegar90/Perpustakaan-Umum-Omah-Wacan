@@ -41,7 +41,7 @@ Status "Siap" berarti endpoint sudah lolos tes Pest (Tahap 6).
 | /api/loans/{loan}/return | PUT | Siap | Lolos tes Pest |
 | /api/loans/{loan}/cancel | PUT | Siap | Lolos tes Pest |
 | /api/loans/{loan}/pay | PUT | Siap | Lolos tes Pest |
-| /api/loan-items/{loanItem}/replace | PUT | Belum | Fase 2 |
+| /api/loan-items/{loanItem}/replace | PUT | Siap | Fase 2 |
 | /api/loan-items/{loanItem}/condition | PUT | Siap | Lolos tes Pest |
 | /api/fines | GET | Siap | Lolos tes Pest |
 | /api/my/loans | GET | Siap | Lolos tes Pest |

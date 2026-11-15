@@ -14,6 +14,7 @@ dataset('endpoints', [
     'GET /fines' => ['GET', '/api/fines', ['admin', 'librarian']],
     'GET /dashboard/stats' => ['GET', '/api/dashboard/stats', ['admin', 'librarian']],
     'PUT /loan-items/{item}/condition' => ['PUT', '/api/loan-items/{item}/condition', ['admin']],
+    'PUT /loan-items/{item}/replace' => ['PUT', '/api/loan-items/{item}/replace', ['admin', 'librarian']],
     'POST /loans' => ['POST', '/api/loans', ['member']],
     'GET /my/quota' => ['GET', '/api/my/quota', ['member']],
 ]);

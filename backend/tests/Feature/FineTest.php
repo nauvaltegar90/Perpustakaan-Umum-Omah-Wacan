@@ -30,7 +30,7 @@ test('S-09 a late return of a good book creates a late fine', function () {
         ->and($fines['late']->payment_status)->toBe('unpaid');
 });
 
-test('S-11 a damaged book that is late gets a damaged and a late fine and shrinks the stock', function () {
+test('S-11 a damaged book gets a damaged fine now and its late fine runs until it is settled', function () {
     $book = makeBook(['total_copies' => 5]);
     $loan = makeBorrowedLoan(makeMember(), [$book], -2);
 
@@ -40,7 +40,7 @@ test('S-11 a damaged book that is late gets a damaged and a late fine and shrink
     $book->refresh();
 
     expect($fines['damaged']->amount)->toBe(50000)
-        ->and($fines['late']->amount)->toBe(2000)
+        ->and($fines->has('late'))->toBeFalse()
         ->and($book->total_copies)->toBe(4)
         ->and($book->available_copies)->toBe(4);
 });

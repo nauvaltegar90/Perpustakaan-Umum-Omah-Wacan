@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateConditionRequest;
 use App\Http\Resources\LoanItemResource;
 use App\Models\LoanItem;
 use App\Services\LoanService;
+use Illuminate\Http\Request;
 
 class LoanItemController extends Controller
 {
@@ -23,5 +24,13 @@ class LoanItemController extends Controller
         );
 
         return new LoanItemResource($item);
+    }
+
+    /** [Fase 2] BR-32, BR-33. Hak akses dijaga middleware role pada route. */
+    public function replace(LoanItem $loanItem, Request $request, LoanService $loans)
+    {
+        return new LoanItemResource(
+            $loans->replace($loanItem, $request->user())
+        );
     }
 }

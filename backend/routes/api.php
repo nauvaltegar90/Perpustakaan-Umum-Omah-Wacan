@@ -66,7 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/loans/{loan}/pay', [LoanController::class, 'pay']);
         Route::get('/fines', [FineController::class, 'index']);
 
-        // (PUT /loan-items/{loanItem}/replace — Fase 2, Tahap 11)
+        Route::put('/loan-items/{loanItem}/replace', [LoanItemController::class, 'replace']);
     });
 
     // 5. Admin
