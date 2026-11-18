@@ -42,7 +42,11 @@ const initials = computed(() => {
   const title = (props.book?.title || 'OW').trim()
   const words = title.split(/\s+/).filter(Boolean)
   if (words.length >= 2) {
-    return words.slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase()
+    return words
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join('')
+      .toUpperCase()
   }
   return title.slice(0, 2).toUpperCase()
 })
@@ -51,7 +55,7 @@ const initials = computed(() => {
 <template>
   <div
     class="d-flex justify-content-center align-items-center py-3 px-2 rounded"
-    style="background-color: #F4EFE4"
+    style="background-color: #f4efe4"
   >
     <div
       class="position-relative d-flex flex-column justify-content-between text-white overflow-hidden"
@@ -65,14 +69,22 @@ const initials = computed(() => {
         borderRight: '4px solid #EFECE2',
       }"
     >
-      <div class="position-absolute top-0 start-0 w-100 h-100" :style="{ background: theme.pattern }"></div>
+      <div
+        class="position-absolute top-0 start-0 w-100 h-100"
+        :style="{ background: theme.pattern }"
+      ></div>
       <div
         class="position-absolute top-0 bottom-0"
         style="left: 11px; width: 1px; background-color: rgba(255, 255, 255, 0.2)"
       ></div>
 
-      <div class="position-relative z-1 pt-2 px-3 d-flex justify-content-between align-items-center">
-        <i :class="`bi ${theme.icon}`" :style="{ color: theme.accent, fontSize: large ? '1.1rem' : '0.85rem' }"></i>
+      <div
+        class="position-relative z-1 pt-2 px-3 d-flex justify-content-between align-items-center"
+      >
+        <i
+          :class="`bi ${theme.icon}`"
+          :style="{ color: theme.accent, fontSize: large ? '1.1rem' : '0.85rem' }"
+        ></i>
         <span
           class="text-uppercase fw-semibold"
           :style="{

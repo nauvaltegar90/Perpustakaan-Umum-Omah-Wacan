@@ -98,7 +98,10 @@ function handleOrderClick(book) {
     return
   }
   if (!auth.isMember) {
-    ui.pushToast('danger', 'Petugas atau admin yang ingin memesan harus memakai akun anggota sendiri.')
+    ui.pushToast(
+      'danger',
+      'Petugas atau admin yang ingin memesan harus memakai akun anggota sendiri.',
+    )
     return
   }
   orderError.value = ''
@@ -140,21 +143,31 @@ onMounted(() => {
         <i class="bi bi-exclamation-triangle-fill me-2"></i>
         Lunasi denda di meja petugas untuk bisa memesan lagi.
       </span>
-      <router-link to="/member/fines" class="btn btn-sm btn-warning fw-medium">Lihat Denda</router-link>
+      <router-link to="/member/fines" class="btn btn-sm btn-warning fw-medium"
+        >Lihat Denda</router-link
+      >
     </div>
 
     <div
       class="p-4 mb-3 text-white position-relative overflow-hidden"
-      style="background-color: var(--ow-primary); border-radius: 12px; border-bottom: 4px solid var(--ow-accent)"
+      style="
+        background-color: var(--ow-primary);
+        border-radius: 12px;
+        border-bottom: 4px solid var(--ow-accent);
+      "
     >
       <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
         <div>
-          <span class="badge mb-2 px-3 py-1" style="background-color: rgba(255, 255, 255, 0.15); color: #FBF7EE">
+          <span
+            class="badge mb-2 px-3 py-1"
+            style="background-color: rgba(255, 255, 255, 0.15); color: #fbf7ee"
+          >
             Perpustakaan Umum Omah Wacan
           </span>
           <h1 class="h2 text-white mb-2">Jelajahi Koleksi Buku & Pesan dari Rumah</h1>
           <p class="mb-0" style="color: rgba(255, 255, 255, 0.85); max-width: 620px">
-            Temukan beragam buku bacaan, pendidikan, referensi, dan akademik. Periksa ketersediaan stok secara langsung sebelum berkunjung ke meja layanan.
+            Temukan beragam buku bacaan, pendidikan, referensi, dan akademik. Periksa ketersediaan
+            stok secara langsung sebelum berkunjung ke meja layanan.
           </p>
         </div>
         <QuotaBadge v-if="auth.isMember && quota" :active="quota.active" :max="quota.max" />
@@ -178,8 +191,15 @@ onMounted(() => {
         </div>
         <div class="col-12 col-md-4 d-flex justify-content-md-end">
           <div class="form-check form-switch">
-            <input id="availOnly" v-model="availableOnly" class="form-check-input" type="checkbox" />
-            <label class="form-check-label fw-medium" for="availOnly">Tampilkan yang tersedia saja</label>
+            <input
+              id="availOnly"
+              v-model="availableOnly"
+              class="form-check-input"
+              type="checkbox"
+            />
+            <label class="form-check-label fw-medium" for="availOnly"
+              >Tampilkan yang tersedia saja</label
+            >
           </div>
         </div>
       </div>
@@ -211,12 +231,19 @@ onMounted(() => {
 
     <LoadingSpinner v-if="loading" />
     <AlertMessage v-else-if="error" :message="error" retryable @retry="loadBooks" />
-    <EmptyState v-else-if="books.length === 0" message="Buku tidak ditemukan. Coba ubah kata kunci." />
+    <EmptyState
+      v-else-if="books.length === 0"
+      message="Buku tidak ditemukan. Coba ubah kata kunci."
+    />
 
     <div v-else>
       <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
         <div v-for="book in books" :key="book.id" class="col">
-          <BookCard :book="book" :mode="isMemberMode ? 'member' : 'public'" @order="handleOrderClick" />
+          <BookCard
+            :book="book"
+            :mode="isMemberMode ? 'member' : 'public'"
+            @order="handleOrderClick"
+          />
         </div>
       </div>
 
@@ -234,13 +261,17 @@ onMounted(() => {
       <div v-if="selectedBook">
         <div v-if="orderError" class="alert alert-danger py-2 small">{{ orderError }}</div>
         <p class="mb-2">Kamu akan memesan buku berikut:</p>
-        <div class="p-3 rounded mb-3" style="background-color: var(--ow-bg); border: 1px solid var(--ow-border)">
+        <div
+          class="p-3 rounded mb-3"
+          style="background-color: var(--ow-bg); border: 1px solid var(--ow-border)"
+        >
           <div class="fw-bold">{{ selectedBook.title }}</div>
           <div class="small text-ow-muted">{{ selectedBook.author }}</div>
         </div>
         <p class="small text-ow-muted mb-0">
           <i class="bi bi-info-circle me-1"></i>
-          Buku wajib diambil di meja petugas paling lambat pukul 22.00 pada hari ke-2 setelah pemesanan.
+          Buku wajib diambil di meja petugas paling lambat pukul 22.00 pada hari ke-2 setelah
+          pemesanan.
         </p>
       </div>
     </ConfirmModal>
