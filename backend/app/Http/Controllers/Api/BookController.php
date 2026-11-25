@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreBookCoverRequest;
 use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Http\Resources\BookResource;
@@ -10,6 +11,7 @@ use App\Models\Book;
 use App\Services\BookService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 
 class BookController extends Controller
 {
@@ -59,5 +61,29 @@ class BookController extends Controller
         $this->books->delete($book);
 
         return $this->deleted();
+    }
+
+    /** Publik. Menyajikan gambar sampul; 404 bila buku belum punya sampul. */
+    public function cover(Book $book)
+    {
+        $disk = Storage::disk(BookService::COVER_DISK);
+
+        abort_unless($book->cover_path && $disk->exists($book->cover_path), 404);
+
+        return $disk->response($book->cover_path, null, [
+            'Cache-Control' => 'public, max-age=604800',
+        ]);
+    }
+
+    /** Admin. Mengunggah atau mengganti sampul (multipart, field "cover"). */
+    public function storeCover(StoreBookCoverRequest $request, Book $book)
+    {
+        return new BookResource($this->books->setCover($book, $request->file('cover')));
+    }
+
+    /** Admin. Menghapus sampul; buku kembali memakai sampul bawaan di front-end. */
+    public function destroyCover(Book $book)
+    {
+        return new BookResource($this->books->removeCover($book));
     }
 }

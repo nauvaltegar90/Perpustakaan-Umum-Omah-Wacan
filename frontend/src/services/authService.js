@@ -1,19 +1,7 @@
 import api from './api'
-
-export default {
-  login(payload) {
-    return api.post('/login', payload)
-  },
-  logout() {
-    return api.post('/logout')
-  },
-  me() {
-    return api.get('/me')
-  },
-  changePassword(payload) {
-    return api.put('/me/password', payload)
-  },
-  updateProfile(payload) {
-    return api.put('/me/profile', payload)
-  },
-}
+export const login = (email, password) =>
+  api.post('/login', { email, password }).then((r) => r.data)
+export const logout = () => api.post('/logout')
+export const me = () => api.get('/me').then((r) => r.data.data)
+export const changePassword = (payload) => api.put('/me/password', payload).then((r) => r.data)
+export const updateProfile = (payload) => api.put('/me/profile', payload).then((r) => r.data)

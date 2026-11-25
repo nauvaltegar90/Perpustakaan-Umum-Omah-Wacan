@@ -1,54 +1,48 @@
 import axios from 'axios'
-import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
-import router from '@/router'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
-  headers: {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  },
+  headers: { Accept: 'application/json' },
+  timeout: 20000,
 })
+
+// Diisi dari main/router agar tidak ada impor melingkar.
+let handlers = { onUnauthorized: () => {}, onForbidden: () => {}, onToast: () => {} }
+export function setApiHandlers(h) {
+  handlers = { ...handlers, ...h }
+}
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('ow_token')
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
 api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const status = error.response?.status
-    const data = error.response?.data || {}
-    const auth = useAuthStore()
-    const ui = useUiStore()
-
-    if (status === 401) {
-      await auth.logout(false)
-      ui.pushToast('danger', 'Sesi berakhir, silakan masuk lagi.')
-      if (router.currentRoute.value.path !== '/login') {
-        router.push('/login')
-      }
-    } else if (status === 403) {
-      if (data.code === 'ACCOUNT_INACTIVE') {
-        await auth.logout(false)
-        ui.pushToast('danger', data.message || 'Akun kamu sedang tidak aktif.')
-        if (router.currentRoute.value.path !== '/login') {
-          router.push('/login')
-        }
-      } else {
-        router.push('/403')
-      }
-    } else if (status === 429) {
-      ui.pushToast('danger', data.message || 'Terlalu banyak percobaan. Coba lagi nanti.')
-    } else if (!status || status >= 500) {
-      ui.pushToast('danger', 'Terjadi gangguan. Coba lagi.')
+  (res) => res,
+  (error) => {
+    const res = error.response
+    if (!res) {
+      handlers.onToast('error', 'Terjadi gangguan. Coba lagi.')
+      error.handled = true
+      return Promise.reject(error)
     }
-
+    const { status, data } = res
+    const isLogin = error.config?.url?.includes('/login')
+    if (status === 401 && !isLogin) {
+      handlers.onUnauthorized()
+      error.handled = true
+    } else if (status === 403) {
+      if (data?.code === 'ACCOUNT_INACTIVE') handlers.onUnauthorized(data.message)
+      else handlers.onForbidden()
+      error.handled = true
+    } else if (status === 429) {
+      handlers.onToast('error', data?.message || 'Terlalu banyak percobaan. Coba lagi sebentar.')
+      error.handled = true
+    } else if (status >= 500) {
+      handlers.onToast('error', 'Terjadi gangguan. Coba lagi.')
+      error.handled = true
+    }
     return Promise.reject(error)
   },
 )

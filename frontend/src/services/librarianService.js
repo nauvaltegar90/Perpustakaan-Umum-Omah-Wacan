@@ -1,16 +1,5 @@
 import api from './api'
-
-export default {
-  list(params) {
-    return api.get('/librarians', { params })
-  },
-  create(payload) {
-    return api.post('/librarians', payload)
-  },
-  update(id, payload) {
-    return api.put(`/librarians/${id}`, payload)
-  },
-  remove(id) {
-    return api.delete(`/librarians/${id}`)
-  },
-}
+export const list = (params) => api.get('/librarians', { params }).then((r) => r.data)
+export const create = (p) => api.post('/librarians', p).then((r) => r.data.data)
+export const update = (id, p) => api.put(`/librarians/${id}`, p).then((r) => r.data.data)
+export const remove = (id) => api.delete(`/librarians/${id}`).then((r) => r.data)

@@ -1,187 +1,99 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import * as bookService from '@/services/bookService'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
-import bookService from '@/services/bookService'
-import loanService from '@/services/loanService'
-import { PRINT_STATUS_LABELS } from '@/utils/labels'
-import { formatDateTime } from '@/utils/formatDate'
+import { useOrderBook } from '@/composables/useOrderBook'
 import BookCover from '@/components/BookCover.vue'
-import ConfirmModal from '@/components/ConfirmModal.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import AlertMessage from '@/components/AlertMessage.vue'
+import ConfirmModal from '@/components/ConfirmModal.vue'
+import { errorText } from '@/utils/labels'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const ui = useUiStore()
-
 const book = ref(null)
 const loading = ref(true)
 const error = ref('')
-const notFound = ref(false)
+const back = computed(() => (route.path.startsWith('/member') ? '/member/catalog' : '/'))
 
-const showOrderModal = ref(false)
-const ordering = ref(false)
-const orderError = ref('')
-
-async function loadBook() {
+async function load() {
   loading.value = true
   error.value = ''
-  notFound.value = false
   try {
-    const res = await bookService.get(route.params.id)
-    book.value = res.data?.data || null
-  } catch (err) {
-    if (err.response?.status === 404) {
-      notFound.value = true
-    } else {
-      error.value = err.response?.data?.message || 'Data gagal dimuat. Coba lagi.'
-    }
+    book.value = await bookService.get(route.params.id)
+  } catch (e) {
+    if (e.response?.status === 404)
+      router.replace({ name: 'not-found', params: { pathMatch: 'buku' } })
+    else error.value = errorText(e)
   } finally {
     loading.value = false
   }
 }
-
-function handleOrderClick() {
-  if (!auth.isLoggedIn) {
-    router.push('/login')
-    return
-  }
-  if (!auth.isMember) {
-    ui.pushToast(
-      'danger',
-      'Petugas atau admin yang ingin memesan harus memakai akun anggota sendiri.',
-    )
-    return
-  }
-  orderError.value = ''
-  showOrderModal.value = true
-}
-
-async function confirmOrder() {
-  ordering.value = true
-  orderError.value = ''
-  try {
-    const res = await loanService.place([book.value.id])
-    const deadline = formatDateTime(res.data?.data?.pickup_deadline)
-    ui.pushToast('success', `Berhasil. Ambil sebelum ${deadline}.`)
-    showOrderModal.value = false
-    await loadBook()
-  } catch (err) {
-    orderError.value = err.response?.data?.message || 'Gagal memesan buku.'
-  } finally {
-    ordering.value = false
-  }
-}
-
-onMounted(loadBook)
+const order = useOrderBook(load)
+onMounted(load)
+watch(() => route.params.id, load)
 </script>
 
 <template>
   <div>
-    <div class="mb-3">
-      <router-link
-        :to="auth.isMember ? '/member/catalog' : '/'"
-        class="btn btn-sm btn-outline-secondary"
-      >
-        <i class="bi bi-arrow-left me-1"></i> Kembali ke Katalog
-      </router-link>
-    </div>
-
-    <LoadingSpinner v-if="loading" />
-    <div v-else-if="notFound" class="ow-card p-5 text-center">
-      <h1 class="h4 mb-2">Buku Tidak Ditemukan</h1>
-      <p class="text-ow-muted mb-3">Buku yang kamu cari tidak tersedia di katalog.</p>
-      <router-link to="/" class="btn btn-ow-primary">Kembali ke Katalog</router-link>
-    </div>
-    <AlertMessage v-else-if="error" :message="error" retryable @retry="loadBook" />
-
-    <div v-else-if="book" class="ow-card p-4">
-      <div class="row g-4">
-        <div class="col-12 col-md-4 col-lg-3">
-          <BookCover :book="book" large />
-        </div>
-        <div class="col-12 col-md-8 col-lg-9">
-          <div class="mb-2">
-            <span class="badge bg-light text-dark border">{{ book.category?.name }}</span>
-            <span
-              class="badge ms-2"
-              :style="
-                book.print_status === 'out_of_print'
-                  ? { backgroundColor: '#EEEDE8', color: '#6B6B66' }
-                  : { backgroundColor: '#E6F4EA', color: '#2E7D4F' }
-              "
-            >
-              {{ PRINT_STATUS_LABELS[book.print_status] || book.print_status }}
-            </span>
-          </div>
-
-          <h1 class="h3 mb-1">{{ book.title }}</h1>
-          <p class="text-ow-muted fs-5 mb-3">{{ book.author }}</p>
-
-          <div class="row g-2 small mb-4">
-            <div class="col-6 col-sm-4">
-              <span class="text-ow-muted d-block">Penerbit</span>
-              <span class="fw-medium">{{ book.publisher || '-' }}</span>
-            </div>
-            <div class="col-6 col-sm-4">
-              <span class="text-ow-muted d-block">Tahun Terbit</span>
-              <span class="fw-medium">{{ book.published_year || '-' }}</span>
-            </div>
-            <div class="col-6 col-sm-4">
-              <span class="text-ow-muted d-block">ISBN</span>
-              <span class="fw-medium">{{ book.isbn || '-' }}</span>
-            </div>
-            <div class="col-6 col-sm-4">
-              <span class="text-ow-muted d-block">Lokasi Rak</span>
-              <span class="fw-medium">{{ book.shelf_location || '-' }}</span>
-            </div>
-            <div class="col-6 col-sm-4">
-              <span class="text-ow-muted d-block">Ketersediaan Stok</span>
-              <span class="fw-medium"
-                >{{ book.available_copies }} dari {{ book.total_copies }} eksemplar</span
-              >
-            </div>
-          </div>
-
-          <div v-if="book.description" class="mb-4">
-            <h2 class="h6">Deskripsi</h2>
-            <p class="text-ow-muted mb-0" style="white-space: pre-line">{{ book.description }}</p>
-          </div>
-
-          <button
-            type="button"
-            class="btn btn-ow-primary px-4"
-            :disabled="book.available_copies <= 0"
-            @click="handleOrderClick"
-          >
-            {{ book.available_copies > 0 ? 'Pesan Buku Ini' : 'Stok Habis' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <ConfirmModal
-      :show="showOrderModal"
-      title="Konfirmasi Pemesanan Buku"
-      confirm-text="Pesan"
-      :loading="ordering"
-      @confirm="confirmOrder"
-      @cancel="showOrderModal = false"
+    <router-link :to="back" class="d-inline-block mb-3"
+      ><i class="bi bi-arrow-left"></i> Kembali ke katalog</router-link
     >
-      <div v-if="book">
-        <div v-if="orderError" class="alert alert-danger py-2 small">{{ orderError }}</div>
-        <p class="mb-2">
-          Kamu akan memesan buku <strong>{{ book.title }}</strong
-          >?
-        </p>
-        <p class="small text-ow-muted mb-0">
-          Buku wajib diambil di meja petugas paling lambat pukul 22.00 pada hari ke-2 setelah
-          pemesanan.
-        </p>
+    <LoadingSpinner v-if="loading" />
+    <AlertMessage v-else-if="error" :message="error" retry @retry="load" />
+    <div v-else-if="book" class="row g-4">
+      <div class="col-12 col-md-4 col-lg-3"><BookCover
+          :title="book.title"
+          :author="book.author"
+          :category-id="book.category?.id"
+          :src="book.cover_url"
+          size="lg"
+      /></div>
+      <div class="col-12 col-md-8 col-lg-9">
+        <h1 class="ow-page-title mb-1">{{ book.title }}</h1>
+        <div class="text-muted mb-3">{{ book.author }}</div>
+        <dl class="row">
+          <dt class="col-5 col-sm-3">Jenis</dt>
+          <dd class="col-7 col-sm-9">{{ book.category?.name }}</dd>
+          <dt class="col-5 col-sm-3">Penerbit</dt>
+          <dd class="col-7 col-sm-9">{{ book.publisher || '-' }}</dd>
+          <dt class="col-5 col-sm-3">Tahun terbit</dt>
+          <dd class="col-7 col-sm-9">{{ book.published_year || '-' }}</dd>
+          <dt class="col-5 col-sm-3">ISBN</dt>
+          <dd class="col-7 col-sm-9">{{ book.isbn || '-' }}</dd>
+          <dt class="col-5 col-sm-3">Lokasi rak</dt>
+          <dd class="col-7 col-sm-9">{{ book.shelf_location || '-' }}</dd>
+          <dt class="col-5 col-sm-3">Penerbitan</dt>
+          <dd class="col-7 col-sm-9"><StatusBadge type="print" :value="book.print_status" /></dd>
+          <dt class="col-5 col-sm-3">Stok</dt>
+          <dd class="col-7 col-sm-9">
+            Tersedia {{ book.available_copies }} dari {{ book.total_copies }}
+          </dd>
+        </dl>
+        <p v-if="book.description">{{ book.description }}</p>
+        <button
+          v-if="auth.isLoggedIn ? auth.isMember : true"
+          class="btn btn-primary"
+          :disabled="book.available_copies <= 0"
+          @click="order.ask(book)"
+        >
+          Pesan
+        </button>
       </div>
+    </div>
+    <ConfirmModal
+      :show="!!order.target.value"
+      title="Pesan buku"
+      confirm-text="Pesan"
+      :busy="order.busy.value"
+      @confirm="order.confirm"
+      @cancel="order.cancel"
+    >
+      Pesan buku <strong>“{{ order.target.value?.title }}”</strong>? Setelah dipesan, ambil di
+      perpustakaan sebelum batas ambil yang akan ditampilkan.
     </ConfirmModal>
   </div>
 </template>

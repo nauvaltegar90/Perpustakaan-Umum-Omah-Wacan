@@ -1,106 +1,100 @@
 <script setup>
 import { ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useRouter } from 'vue-router'
+import { homeFor } from '@/router'
+import { errorText } from '@/utils/labels'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 
 const email = ref('')
 const password = ref('')
-const showPassword = ref(false)
-const loading = ref(false)
-const errorMessage = ref('')
+const show = ref(false)
+const busy = ref(false)
+const error = ref('')
+const errs = ref({})
 
-async function handleSubmit() {
-  errorMessage.value = ''
-  const trimmedEmail = email.value.trim()
+function validate() {
+  const e = {}
+  if (!email.value.trim()) e.email = 'Email wajib diisi.'
+  else if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) e.email = 'Format email tidak benar.'
+  if (!password.value) e.password = 'Kata sandi wajib diisi.'
+  errs.value = e
+  return !Object.keys(e).length
+}
 
-  if (!trimmedEmail) {
-    errorMessage.value = 'Email wajib diisi.'
-    return
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-    errorMessage.value = 'Format Email tidak valid.'
-    return
-  }
-  if (!password.value) {
-    errorMessage.value = 'Kata sandi wajib diisi.'
-    return
-  }
-
-  loading.value = true
+async function submit() {
+  error.value = ''
+  if (!validate()) return
+  busy.value = true
   try {
-    const user = await auth.login(trimmedEmail, password.value)
-    if (user.role === 'member') {
-      router.push('/member/catalog')
-    } else {
-      router.push('/panel/dashboard')
-    }
-  } catch (err) {
-    errorMessage.value = err.response?.data?.message || 'Email atau kata sandi salah.'
+    const user = await auth.login(email.value.trim(), password.value)
+    const redirect = route.query.redirect
+    router.push(
+      typeof redirect === 'string' && redirect.startsWith('/') ? redirect : homeFor(user.role),
+    )
+  } catch (e) {
+    if (e.response?.status === 422) error.value = 'Email atau kata sandi salah.'
+    else if (!e.handled) error.value = errorText(e)
+    else if (e.response?.status === 403) error.value = e.response.data?.message || errorText(e)
   } finally {
-    loading.value = false
+    busy.value = false
   }
 }
 </script>
 
 <template>
-  <div class="row justify-content-center py-5">
-    <div class="col-12 col-sm-10 col-md-6 col-lg-5">
-      <div class="ow-card p-4 shadow-sm">
-        <div class="text-center mb-4">
-          <h1 class="h4 mb-1" style="color: var(--ow-primary)">
-            <i class="bi bi-book-half me-2"></i>Omah Wacan
-          </h1>
-          <p class="text-ow-muted small mb-0">Masuk ke akun perpustakaan</p>
-        </div>
-
-        <div v-if="errorMessage" class="alert alert-danger py-2 small" role="alert">
-          {{ errorMessage }}
-        </div>
-
-        <form @submit.prevent="handleSubmit" novalidate>
-          <div class="mb-3">
-            <label class="form-label">Email</label>
-            <input
-              v-model="email"
-              type="email"
-              class="form-control"
-              placeholder="nama@email.com"
-              required
-            />
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label">Kata sandi</label>
-            <div class="input-group">
-              <input
-                v-model="password"
-                :type="showPassword ? 'text' : 'password'"
-                class="form-control"
-                required
-              />
-              <button
-                type="button"
-                class="btn btn-outline-secondary"
-                @click="showPassword = !showPassword"
-              >
-                <i :class="showPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
-              </button>
-            </div>
-          </div>
-
-          <button type="submit" class="btn btn-ow-primary w-100 mb-3" :disabled="loading">
-            <span v-if="loading" class="spinner-border spinner-border-sm me-2"></span>
-            Masuk
-          </button>
-        </form>
-
-        <p class="text-center text-ow-muted small mb-0">
-          Belum punya akun? Daftar langsung di meja petugas Omah Wacan.
-        </p>
+  <div class="d-flex align-items-center justify-content-center min-vh-100 p-3">
+    <form class="ow-card w-100" style="max-width: 420px" novalidate @submit.prevent="submit">
+      <div class="text-center mb-3">
+        <router-link to="/" class="ow-brand fs-3"
+          ><i class="bi bi-book-half me-1"></i>Omah Wacan</router-link
+        >
+        <div class="text-muted">Masuk ke akun Anda</div>
       </div>
-    </div>
+      <div v-if="error" class="alert alert-danger" role="alert">{{ error }}</div>
+      <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <input
+          id="email"
+          v-model="email"
+          type="email"
+          class="form-control"
+          :class="{ 'is-invalid': errs.email }"
+          autocomplete="username"
+        />
+        <div class="invalid-feedback">{{ errs.email }}</div>
+      </div>
+      <div class="mb-3">
+        <label for="password" class="form-label">Kata sandi</label>
+        <div class="input-group has-validation">
+          <input
+            id="password"
+            v-model="password"
+            :type="show ? 'text' : 'password'"
+            class="form-control"
+            :class="{ 'is-invalid': errs.password }"
+            autocomplete="current-password"
+          />
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            :aria-label="show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
+            @click="show = !show"
+          >
+            <i :class="['bi', show ? 'bi-eye-slash' : 'bi-eye']"></i>
+          </button>
+          <div class="invalid-feedback">{{ errs.password }}</div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary w-100" :disabled="busy">
+        <span v-if="busy" class="spinner-border spinner-border-sm"></span>Masuk
+      </button>
+      <p class="small text-muted text-center mt-3 mb-0">
+        Belum punya akun? Daftar langsung di meja petugas Omah Wacan.
+      </p>
+    </form>
   </div>
 </template>

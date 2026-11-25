@@ -1,23 +1,18 @@
 <script setup>
-defineProps({
-  message: { type: String, required: true },
-  type: { type: String, default: 'danger' },
-  retryable: { type: Boolean, default: false },
-})
+defineProps({ message: { type: String, required: true }, retry: { type: Boolean, default: false } })
 defineEmits(['retry'])
 </script>
 
 <template>
   <div
-    class="alert d-flex justify-content-between align-items-center"
-    :class="`alert-${type}`"
+    class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2"
     role="alert"
   >
     <span>{{ message }}</span>
     <button
-      v-if="retryable"
+      v-if="retry"
       type="button"
-      class="btn btn-sm btn-outline-danger ms-3"
+      class="btn btn-sm btn-outline-danger"
       @click="$emit('retry')"
     >
       Coba lagi

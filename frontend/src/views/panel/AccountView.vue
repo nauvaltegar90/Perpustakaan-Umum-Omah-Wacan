@@ -1,122 +1,106 @@
 <script setup>
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
-import authService from '@/services/authService'
-import { ROLE_LABELS } from '@/utils/labels'
+import * as authService from '@/services/authService'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { errorText, fieldErrors } from '@/utils/labels'
+import { passwordOk, hasErrors } from '@/utils/validate'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 const router = useRouter()
+const pw = reactive({ current_password: '', new_password: '', new_password_confirmation: '' })
+const errs = ref({})
+const busy = ref(false)
 
-const currentPassword = ref('')
-const newPassword = ref('')
-const newPasswordConfirmation = ref('')
-const saving = ref(false)
-const errorMsg = ref('')
-
-async function handleChangePassword() {
-  errorMsg.value = ''
-  if (!currentPassword.value || !newPassword.value) {
-    errorMsg.value = 'Kata sandi lama dan baru wajib diisi.'
-    return
-  }
-  if (
-    newPassword.value.length < 8 ||
-    !/[A-Za-z]/.test(newPassword.value) ||
-    !/\d/.test(newPassword.value)
-  ) {
-    errorMsg.value = 'Kata sandi minimal 8 karakter dan harus memuat huruf dan angka.'
-    return
-  }
-  if (newPassword.value !== newPasswordConfirmation.value) {
-    errorMsg.value = 'Konfirmasi kata sandi tidak cocok.'
-    return
-  }
-
-  saving.value = true
+async function save() {
+  const e = {}
+  if (!pw.current_password) e.current_password = 'Kata sandi lama wajib diisi.'
+  if (!passwordOk(pw.new_password))
+    e.new_password = 'Kata sandi minimal 8 karakter dan harus memuat huruf dan angka.'
+  else if (pw.new_password === pw.current_password)
+    e.new_password = 'Kata sandi baru harus berbeda dari yang lama.'
+  if (pw.new_password !== pw.new_password_confirmation)
+    e.new_password_confirmation = 'Konfirmasi kata sandi tidak sama.'
+  errs.value = e
+  if (hasErrors(e)) return
+  busy.value = true
   try {
-    await authService.changePassword({
-      current_password: currentPassword.value,
-      new_password: newPassword.value,
-      new_password_confirmation: newPasswordConfirmation.value,
-    })
-    currentPassword.value = ''
-    newPassword.value = ''
-    newPasswordConfirmation.value = ''
-    ui.pushToast('success', 'Perubahan disimpan.')
+    await authService.changePassword({ ...pw })
+    ui.pushToast('success', 'Kata sandi berhasil diperbarui.')
+    Object.assign(pw, { current_password: '', new_password: '', new_password_confirmation: '' })
   } catch (err) {
-    errorMsg.value = err.response?.data?.message || 'Gagal mengganti kata sandi.'
+    errs.value = fieldErrors(err)
+    if (!err.handled && !hasErrors(errs.value)) ui.pushToast('error', errorText(err))
   } finally {
-    saving.value = false
+    busy.value = false
   }
 }
 
-async function handleLogout() {
+async function logout() {
   await auth.logout()
-  router.push('/login')
+  ui.pushToast('success', 'Anda sudah keluar.')
+  router.push({ name: 'login' })
 }
 </script>
 
 <template>
-  <div class="row justify-content-center">
-    <div class="col-12 col-lg-7">
-      <div class="ow-card p-4 mb-4">
-        <h1 class="h4 mb-3" style="color: var(--ow-primary)">Akun Staf</h1>
-        <div class="row g-3 small">
-          <div class="col-12 col-sm-6">
-            <span class="text-ow-muted d-block">Nama Lengkap</span>
-            <span class="fw-bold fs-6">{{ auth.user?.name }}</span>
-          </div>
-          <div class="col-12 col-sm-6">
-            <span class="text-ow-muted d-block">Peran</span>
-            <span class="badge bg-light text-dark border mt-1">{{
-              ROLE_LABELS[auth.role] || auth.role
-            }}</span>
-          </div>
-          <div class="col-12">
-            <span class="text-ow-muted d-block">Email</span>
-            <span class="fw-medium">{{ auth.user?.email }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="ow-card p-4 mb-4">
-        <h2 class="h5 mb-3">Ganti Kata Sandi</h2>
-        <div v-if="errorMsg" class="alert alert-danger py-2 small">{{ errorMsg }}</div>
-
-        <form @submit.prevent="handleChangePassword">
-          <div class="mb-3">
-            <label class="form-label">Kata Sandi Sekarang</label>
-            <input v-model="currentPassword" type="password" class="form-control" required />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Kata Sandi Baru</label>
-            <input v-model="newPassword" type="password" class="form-control" required />
-            <div class="form-text">Minimal 8 karakter, wajib memuat huruf dan angka.</div>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Konfirmasi Kata Sandi Baru</label>
-            <input
-              v-model="newPasswordConfirmation"
-              type="password"
-              class="form-control"
-              required
-            />
-          </div>
-          <button type="submit" class="btn btn-ow-primary px-4" :disabled="saving">
-            <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
-            Simpan
-          </button>
-        </form>
-      </div>
-
-      <div class="text-end">
-        <button type="button" class="btn btn-outline-danger px-4" @click="handleLogout">
-          <i class="bi bi-box-arrow-right me-1"></i> Keluar
-        </button>
-      </div>
+  <div v-if="auth.user" style="max-width: 640px">
+    <h1 class="ow-page-title mb-3">Akun</h1>
+    <div class="ow-card mb-3">
+      <dl class="row mb-0">
+        <dt class="col-4">Nama</dt>
+        <dd class="col-8">{{ auth.user.name }}</dd>
+        <dt class="col-4">Email</dt>
+        <dd class="col-8">{{ auth.user.email }}</dd>
+        <dt class="col-4">Peran</dt>
+        <dd class="col-8"><StatusBadge type="role" :value="auth.user.role" /></dd>
+      </dl>
     </div>
+    <form class="ow-card mb-3" novalidate @submit.prevent="save">
+      <h2 class="h6">Ganti kata sandi</h2>
+      <div class="mb-3">
+        <label for="cp" class="form-label">Kata sandi lama</label>
+        <input
+          id="cp"
+          v-model="pw.current_password"
+          type="password"
+          class="form-control"
+          :class="{ 'is-invalid': errs.current_password }"
+          autocomplete="current-password"
+        />
+        <div class="invalid-feedback">{{ errs.current_password }}</div>
+      </div>
+      <div class="mb-3">
+        <label for="np" class="form-label">Kata sandi baru</label>
+        <input
+          id="np"
+          v-model="pw.new_password"
+          type="password"
+          class="form-control"
+          :class="{ 'is-invalid': errs.new_password }"
+          autocomplete="new-password"
+        />
+        <div class="invalid-feedback">{{ errs.new_password }}</div>
+      </div>
+      <div class="mb-3">
+        <label for="npc" class="form-label">Ulangi kata sandi baru</label>
+        <input
+          id="npc"
+          v-model="pw.new_password_confirmation"
+          type="password"
+          class="form-control"
+          :class="{ 'is-invalid': errs.new_password_confirmation }"
+          autocomplete="new-password"
+        />
+        <div class="invalid-feedback">{{ errs.new_password_confirmation }}</div>
+      </div>
+      <button class="btn btn-primary" :disabled="busy">
+        <span v-if="busy" class="spinner-border spinner-border-sm"></span>Simpan
+      </button>
+    </form>
+    <button class="btn btn-outline-danger w-100" @click="logout">Keluar</button>
   </div>
 </template>

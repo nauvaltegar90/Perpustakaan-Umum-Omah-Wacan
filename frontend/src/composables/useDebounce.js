@@ -2,12 +2,10 @@ import { ref, watch } from 'vue'
 
 export function useDebounce(source, delay = 400) {
   const debounced = ref(source.value)
-  let timer = null
-  watch(source, (val) => {
+  let timer
+  watch(source, (v) => {
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      debounced.value = val
-    }, delay)
+    timer = setTimeout(() => (debounced.value = v), delay)
   })
   return debounced
 }

@@ -1,65 +1,41 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import authService from '@/services/authService'
+import * as authService from '@/services/authService'
 
-const TOKEN_KEY = 'ow_token'
+const KEY = 'ow_token'
 
-export const useAuthStore = defineStore('auth', () => {
-  const token = ref(localStorage.getItem(TOKEN_KEY) || '')
-  const user = ref(null)
-
-  const isLoggedIn = computed(() => Boolean(token.value))
-  const role = computed(() => user.value?.role || null)
-  const isStaff = computed(() => ['admin', 'librarian'].includes(role.value))
-  const isAdmin = computed(() => role.value === 'admin')
-  const isMember = computed(() => role.value === 'member')
-
-  function setToken(newToken) {
-    token.value = newToken
-    if (newToken) {
-      localStorage.setItem(TOKEN_KEY, newToken)
-    } else {
-      localStorage.removeItem(TOKEN_KEY)
-    }
-  }
-
-  async function login(email, password) {
-    const res = await authService.login({ email, password })
-    setToken(res.data.token)
-    user.value = res.data.user
-    return res.data.user
-  }
-
-  async function fetchMe() {
-    if (!token.value) return null
-    const res = await authService.me()
-    user.value = res.data.data
-    return user.value
-  }
-
-  async function logout(callApi = true) {
-    try {
-      if (callApi && token.value) {
+export const useAuthStore = defineStore('auth', {
+  state: () => ({ token: localStorage.getItem(KEY), user: null }),
+  getters: {
+    isLoggedIn: (s) => !!s.token,
+    role: (s) => s.user?.role ?? null,
+    isStaff: (s) => ['admin', 'librarian'].includes(s.user?.role),
+    isAdmin: (s) => s.user?.role === 'admin',
+    isMember: (s) => s.user?.role === 'member',
+  },
+  actions: {
+    async login(email, password) {
+      const data = await authService.login(email, password)
+      this.token = data.token
+      this.user = data.user
+      localStorage.setItem(KEY, data.token)
+      return data.user
+    },
+    async fetchMe() {
+      this.user = await authService.me()
+      return this.user
+    },
+    clear() {
+      this.token = null
+      this.user = null
+      localStorage.removeItem(KEY)
+    },
+    async logout() {
+      try {
         await authService.logout()
+      } catch {
+        // token mungkin sudah tidak berlaku; tetap keluar
       }
-    } catch {
-      // Abaikan galat jika token sudah kedaluwarsa di server
-    } finally {
-      setToken('')
-      user.value = null
-    }
-  }
-
-  return {
-    token,
-    user,
-    isLoggedIn,
-    role,
-    isStaff,
-    isAdmin,
-    isMember,
-    login,
-    fetchMe,
-    logout,
-  }
+      this.clear()
+    },
+  },
 })

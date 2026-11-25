@@ -1,9 +1,3 @@
 import api from './api'
-export default {
-  get() {
-    return api.get('/settings')
-  },
-  update(payload) {
-    return api.put('/settings', payload)
-  },
-}
+export const get = () => api.get('/settings').then((r) => r.data.data)
+export const update = (p) => api.put('/settings', p).then((r) => r.data.data)

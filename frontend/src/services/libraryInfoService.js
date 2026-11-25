@@ -1,6 +1,2 @@
 import api from './api'
-export default {
-  get() {
-    return api.get('/library-info')
-  },
-}
+export const get = () => api.get('/library-info').then((r) => r.data.data)

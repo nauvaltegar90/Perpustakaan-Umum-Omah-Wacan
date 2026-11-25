@@ -1,10 +1,3 @@
 import api from './api'
-
-export default {
-  list(params) {
-    return api.get('/fines', { params })
-  },
-  myFines() {
-    return api.get('/my/fines')
-  },
-}
+export const list = (params) => api.get('/fines', { params }).then((r) => r.data)
+export const myFines = () => api.get('/my/fines').then((r) => r.data)
