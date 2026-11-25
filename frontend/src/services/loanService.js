@@ -1,37 +1,15 @@
 import api from './api'
-
-export default {
-  list(params) {
-    return api.get('/loans', { params })
-  },
-  get(id) {
-    return api.get(`/loans/${id}`)
-  },
-  place(bookIds) {
-    return api.post('/loans', { book_ids: bookIds })
-  },
-  handover(id) {
-    return api.put(`/loans/${id}/handover`)
-  },
-  returnItems(id, items) {
-    return api.put(`/loans/${id}/return`, { items })
-  },
-  cancel(id) {
-    return api.put(`/loans/${id}/cancel`)
-  },
-  pay(id) {
-    return api.put(`/loans/${id}/pay`)
-  },
-  replaceItem(loanItemId) {
-    return api.put(`/loan-items/${loanItemId}/replace`)
-  },
-  correctCondition(loanItemId, condition) {
-    return api.put(`/loan-items/${loanItemId}/condition`, { condition })
-  },
-  myLoans(params) {
-    return api.get('/my/loans', { params })
-  },
-  myQuota() {
-    return api.get('/my/quota')
-  },
-}
+export const list = (params) => api.get('/loans', { params }).then((r) => r.data)
+export const get = (id) => api.get(`/loans/${id}`).then((r) => r.data.data)
+export const place = (bookIds) => api.post('/loans', { book_ids: bookIds }).then((r) => r.data.data)
+export const handover = (id) => api.put(`/loans/${id}/handover`).then((r) => r.data.data)
+export const returnItems = (id, items) =>
+  api.put(`/loans/${id}/return`, { items }).then((r) => r.data.data)
+export const cancel = (id) => api.put(`/loans/${id}/cancel`).then((r) => r.data.data)
+export const pay = (id) => api.put(`/loans/${id}/pay`).then((r) => r.data)
+export const replaceItem = (itemId) =>
+  api.put(`/loan-items/${itemId}/replace`).then((r) => r.data.data)
+export const correctCondition = (itemId, condition) =>
+  api.put(`/loan-items/${itemId}/condition`, { condition }).then((r) => r.data.data)
+export const myLoans = (params) => api.get('/my/loans', { params }).then((r) => r.data)
+export const myQuota = () => api.get('/my/quota').then((r) => r.data.data)

@@ -1,6 +1,2 @@
 import api from './api'
-export default {
-  stats() {
-    return api.get('/dashboard/stats')
-  },
-}
+export const stats = () => api.get('/dashboard/stats').then((r) => r.data.data)

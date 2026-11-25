@@ -1,17 +1,16 @@
 <script setup>
 import { useAuthStore } from '@/stores/auth'
+import { homeFor } from '@/router'
 const auth = useAuthStore()
 </script>
 
 <template>
-  <div class="text-center py-5">
-    <h1 class="h3 mb-3">Akses Ditolak</h1>
-    <p class="text-ow-muted mb-4">Kamu tidak punya akses ke halaman ini.</p>
-    <router-link
-      :to="auth.isMember ? '/member/catalog' : auth.isStaff ? '/panel/dashboard' : '/'"
-      class="btn btn-ow-primary px-4"
+  <div class="container text-center py-5">
+    <i class="bi bi-shield-lock fs-1 text-muted"></i>
+    <h1 class="ow-page-title mt-2">Akses ditolak</h1>
+    <p class="text-muted">Anda tidak punya izin untuk membuka halaman ini.</p>
+    <router-link :to="auth.role ? homeFor(auth.role) : '/'" class="btn btn-primary"
+      >Kembali</router-link
     >
-      Kembali ke Beranda
-    </router-link>
   </div>
 </template>

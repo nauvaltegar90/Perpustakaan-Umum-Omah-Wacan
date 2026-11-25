@@ -1,12 +1,14 @@
 <script setup>
 defineProps({
   message: { type: String, default: 'Belum ada data.' },
+  icon: { type: String, default: 'bi-inbox' },
 })
 </script>
 
 <template>
-  <div class="ow-card text-center py-5 px-3 text-ow-muted">
-    <p class="mb-2">{{ message }}</p>
+  <div class="text-center text-muted py-5">
+    <i :class="['bi', icon, 'fs-1 d-block mb-2']"></i>
+    <div>{{ message }}</div>
     <slot />
   </div>
 </template>

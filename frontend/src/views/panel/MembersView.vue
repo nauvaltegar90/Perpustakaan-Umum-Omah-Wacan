@@ -1,34 +1,41 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
-import { useUiStore } from '@/stores/ui'
-import memberService from '@/services/memberService'
+import { ref, reactive, watch } from 'vue'
+import * as memberService from '@/services/memberService'
+import { usePaginatedList } from '@/composables/usePaginatedList'
 import { useDebounce } from '@/composables/useDebounce'
-import StatusBadge from '@/components/StatusBadge.vue'
+import { useUiStore } from '@/stores/ui'
+import DataTable from '@/components/DataTable.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
+import SearchFilterBar from '@/components/SearchFilterBar.vue'
 import FormModal from '@/components/FormModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import AlertMessage from '@/components/AlertMessage.vue'
-import EmptyState from '@/components/EmptyState.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { errorText, fieldErrors } from '@/utils/labels'
+import { emailOk, passwordOk, phoneOk, hasErrors } from '@/utils/validate'
 
 const ui = useUiStore()
+const search = ref('')
+const debounced = useDebounce(search)
+const filters = reactive({ search: '', status: '' })
+watch(debounced, (v) => (filters.search = v))
+const { items, meta, loading, error, page, load } = usePaginatedList(
+  memberService.list,
+  filters,
+  10,
+)
 
-const members = ref([])
-const meta = ref({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
-const loading = ref(true)
-const error = ref('')
+const columns = [
+  { key: 'member_number', label: 'No. anggota' },
+  { key: 'name', label: 'Nama' },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Telepon' },
+  { key: 'active_books', label: 'Buku aktif' },
+  { key: 'status', label: 'Status' },
+]
 
-const searchInput = ref('')
-const debouncedSearch = useDebounce(searchInput, 400)
-const statusFilter = ref('')
-const currentPage = ref(1)
-
-const showMemberModal = ref(false)
-const editingMember = ref(null)
-const savingMember = ref(false)
-const memberErrorMsg = ref('')
-const memberErrors = ref({})
-const memberForm = ref({
+const showForm = ref(false)
+const editing = ref(null)
+const form = reactive({
   name: '',
   email: '',
   password: '',
@@ -36,365 +43,315 @@ const memberForm = ref({
   phone: '',
   address: '',
 })
+const errs = ref({})
+const formError = ref('')
+const busy = ref(false)
 
-const resetTarget = ref(null)
-const resetForm = ref({ password: '', password_confirmation: '' })
-const resetting = ref(false)
-const resetError = ref('')
-
-const confirmAction = ref(null)
-const actionLoading = ref(false)
-
-async function loadMembers() {
-  loading.value = true
-  error.value = ''
-  try {
-    const params = { page: currentPage.value }
-    if (debouncedSearch.value.trim()) params.search = debouncedSearch.value.trim()
-    if (statusFilter.value) params.status = statusFilter.value
-
-    const res = await memberService.list(params)
-    members.value = res.data?.data || []
-    if (res.data?.meta) meta.value = res.data.meta
-  } catch (err) {
-    error.value = err.response?.data?.message || 'Data gagal dimuat. Coba lagi.'
-  } finally {
-    loading.value = false
-  }
-}
-
-watch([debouncedSearch, statusFilter], () => {
-  currentPage.value = 1
-  loadMembers()
-})
-
-function openCreate() {
-  editingMember.value = null
-  memberErrorMsg.value = ''
-  memberErrors.value = {}
-  memberForm.value = {
-    name: '',
-    email: '',
+function openForm(row) {
+  editing.value = row
+  Object.assign(form, {
+    name: row?.name ?? '',
+    email: row?.email ?? '',
     password: '',
     password_confirmation: '',
-    phone: '',
-    address: '',
-  }
-  showMemberModal.value = true
+    phone: row?.phone ?? '',
+    address: row?.address ?? '',
+  })
+  errs.value = {}
+  formError.value = ''
+  showForm.value = true
 }
 
-function openEdit(m) {
-  editingMember.value = m
-  memberErrorMsg.value = ''
-  memberErrors.value = {}
-  memberForm.value = {
-    name: m.name,
-    email: m.email,
-    password: '',
-    password_confirmation: '',
-    phone: m.phone || '',
-    address: m.address || '',
+async function save() {
+  const e = {}
+  if (!form.name.trim()) e.name = 'Nama wajib diisi.'
+  if (!emailOk(form.email)) e.email = 'Format email tidak valid.'
+  if (!editing.value) {
+    if (!passwordOk(form.password))
+      e.password = 'Kata sandi minimal 8 karakter dan harus memuat huruf dan angka.'
+    if (form.password !== form.password_confirmation)
+      e.password_confirmation = 'Konfirmasi kata sandi tidak sama.'
   }
-  showMemberModal.value = true
-}
-
-async function submitMember() {
-  savingMember.value = true
-  memberErrorMsg.value = ''
-  memberErrors.value = {}
-
+  if (!phoneOk(form.phone)) e.phone = 'Nomor telepon tidak valid.'
+  if (form.address.length > 500) e.address = 'Alamat terlalu panjang.'
+  errs.value = e
+  if (hasErrors(e)) return
+  busy.value = true
+  formError.value = ''
   try {
-    if (editingMember.value) {
-      await memberService.update(editingMember.value.id, {
-        name: memberForm.value.name.trim(),
-        email: memberForm.value.email.trim(),
-        phone: memberForm.value.phone.trim() || null,
-        address: memberForm.value.address.trim() || null,
-      })
-      ui.pushToast('success', 'Perubahan disimpan.')
+    const payload = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim() || null,
+      address: form.address.trim() || null,
+    }
+    if (editing.value) {
+      await memberService.update(editing.value.id, payload)
+      ui.pushToast('success', 'Data anggota diperbarui.')
     } else {
-      const res = await memberService.create({
-        name: memberForm.value.name.trim(),
-        email: memberForm.value.email.trim(),
-        password: memberForm.value.password,
-        password_confirmation: memberForm.value.password_confirmation,
-        phone: memberForm.value.phone.trim() || null,
-        address: memberForm.value.address.trim() || null,
+      const m = await memberService.create({
+        ...payload,
+        password: form.password,
+        password_confirmation: form.password_confirmation,
       })
-      const num = res.data?.data?.member_number || ''
-      ui.pushToast('success', `Anggota terdaftar dengan nomor ${num}.`)
+      ui.pushToast('success', `Anggota terdaftar dengan nomor ${m.member_number}.`)
     }
-    showMemberModal.value = false
-    await loadMembers()
+    showForm.value = false
+    await load()
   } catch (err) {
-    memberErrorMsg.value = err.response?.data?.message || 'Gagal menyimpan data anggota.'
-    memberErrors.value = err.response?.data?.errors || {}
+    errs.value = fieldErrors(err)
+    if (!err.handled && !hasErrors(errs.value)) formError.value = errorText(err)
   } finally {
-    savingMember.value = false
+    busy.value = false
   }
 }
 
-function openResetPassword(m) {
-  resetTarget.value = m
-  resetError.value = ''
-  resetForm.value = { password: '', password_confirmation: '' }
+// atur ulang sandi
+const pwTarget = ref(null)
+const pw = reactive({ password: '', password_confirmation: '' })
+const pwErrs = ref({})
+const pwError = ref('')
+function openPw(row) {
+  pwTarget.value = row
+  Object.assign(pw, { password: '', password_confirmation: '' })
+  pwErrs.value = {}
+  pwError.value = ''
 }
-
-async function submitResetPassword() {
-  resetting.value = true
-  resetError.value = ''
+async function savePw() {
+  const e = {}
+  if (!passwordOk(pw.password))
+    e.password = 'Kata sandi minimal 8 karakter dan harus memuat huruf dan angka.'
+  if (pw.password !== pw.password_confirmation)
+    e.password_confirmation = 'Konfirmasi kata sandi tidak sama.'
+  pwErrs.value = e
+  if (hasErrors(e)) return
+  busy.value = true
   try {
-    await memberService.resetPassword(resetTarget.value.id, resetForm.value)
-    ui.pushToast('success', 'Perubahan disimpan.')
-    resetTarget.value = null
+    await memberService.resetPassword(pwTarget.value.id, { ...pw })
+    ui.pushToast('success', 'Kata sandi anggota diatur ulang.')
+    pwTarget.value = null
   } catch (err) {
-    resetError.value = err.response?.data?.message || 'Gagal mengatur ulang kata sandi.'
+    pwErrs.value = fieldErrors(err)
+    if (!err.handled && !hasErrors(pwErrs.value)) pwError.value = errorText(err)
   } finally {
-    resetting.value = false
+    busy.value = false
   }
 }
 
-async function executeConfirmAction() {
-  if (!confirmAction.value) return
-  actionLoading.value = true
-  const { type, member } = confirmAction.value
+// nonaktif / aktif / hapus
+const toggleTarget = ref(null)
+async function doToggle() {
+  busy.value = true
+  const m = toggleTarget.value
   try {
-    if (type === 'deactivate') {
-      await memberService.deactivate(member.id)
-      ui.pushToast('success', 'Anggota dinonaktifkan.')
-    } else if (type === 'activate') {
-      await memberService.activate(member.id)
-      ui.pushToast('success', 'Perubahan disimpan.')
-    } else if (type === 'delete') {
-      await memberService.remove(member.id)
-      ui.pushToast('success', 'Perubahan disimpan.')
-    }
-    confirmAction.value = null
-    await loadMembers()
+    if (m.status === 'active') await memberService.deactivate(m.id)
+    else await memberService.activate(m.id)
+    ui.pushToast(
+      'success',
+      m.status === 'active' ? 'Anggota dinonaktifkan.' : 'Anggota diaktifkan kembali.',
+    )
+    toggleTarget.value = null
+    await load()
   } catch (err) {
-    const resData = err.response?.data || {}
-    if (resData.code === 'IN_USE') {
-      ui.pushToast(
-        'danger',
-        `${resData.message} Gunakan opsi Nonaktifkan jika anggota sudah tidak aktif.`,
-      )
-    } else {
-      ui.pushToast('danger', resData.message || 'Aksi gagal diproses.')
-    }
-    confirmAction.value = null
+    if (!err.handled) ui.pushToast('error', errorText(err))
+    toggleTarget.value = null
   } finally {
-    actionLoading.value = false
+    busy.value = false
   }
 }
 
-onMounted(loadMembers)
+const delTarget = ref(null)
+async function doDelete() {
+  busy.value = true
+  try {
+    await memberService.remove(delTarget.value.id)
+    ui.pushToast('success', 'Anggota dihapus.')
+    delTarget.value = null
+    await load()
+  } catch (err) {
+    if (!err.handled) {
+      const extra =
+        err.response?.data?.code === 'IN_USE'
+          ? ' Coba nonaktifkan anggota ini sebagai gantinya.'
+          : ''
+      ui.pushToast('error', errorText(err) + extra)
+    }
+    delTarget.value = null
+  } finally {
+    busy.value = false
+  }
+}
 </script>
+
 <template>
   <div>
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-      <div>
-        <h1 class="h3 mb-1" style="color: var(--ow-primary)">Kelola Anggota</h1>
-        <p class="text-ow-muted mb-0">
-          Daftarkan anggota baru di meja layanan dan kelola status keanggotaan.
-        </p>
-      </div>
-      <button type="button" class="btn btn-ow-primary px-3" @click="openCreate">
-        + Daftarkan Anggota
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h1 class="ow-page-title mb-0">Anggota</h1>
+      <button class="btn btn-primary" @click="openForm(null)">
+        <i class="bi bi-plus-lg"></i>Daftarkan Anggota
       </button>
     </div>
-
-    <div class="ow-card p-3 mb-4">
-      <div class="row g-2">
-        <div class="col-12 col-md-8">
-          <input
-            v-model="searchInput"
-            type="search"
-            class="form-control form-control-sm"
-            placeholder="Cari nama, email, atau nomor anggota (AGT-...)..."
-          />
-        </div>
-        <div class="col-12 col-md-4">
-          <select v-model="statusFilter" class="form-select form-select-sm">
-            <option value="">Semua Status</option>
-            <option value="active">Aktif</option>
-            <option value="inactive">Nonaktif</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <LoadingSpinner v-if="loading" />
-    <AlertMessage v-else-if="error" :message="error" retryable @retry="loadMembers" />
-    <EmptyState v-else-if="members.length === 0" message="Belum ada data anggota." />
-
-    <div v-else class="ow-card overflow-hidden">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 small">
-          <thead class="table-light">
-            <tr>
-              <th>Nomor</th>
-              <th>Nama & Email</th>
-              <th>Telepon</th>
-              <th>Buku Aktif</th>
-              <th>Status</th>
-              <th class="text-end">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="m in members" :key="m.id">
-              <td class="fw-bold">{{ m.member_number }}</td>
-              <td>
-                <div class="fw-medium">{{ m.name }}</div>
-                <div class="text-ow-muted">{{ m.email }}</div>
-              </td>
-              <td>{{ m.phone || '-' }}</td>
-              <td>{{ m.active_books ?? 0 }}</td>
-              <td><StatusBadge type="member" :value="m.status" /></td>
-              <td class="text-end text-nowrap">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-secondary me-1"
-                  @click="openEdit(m)"
-                >
-                  Ubah
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-secondary me-1"
-                  @click="openResetPassword(m)"
-                >
-                  Atur Sandi
-                </button>
-                <button
-                  v-if="m.status === 'active'"
-                  type="button"
-                  class="btn btn-sm btn-outline-warning me-1"
-                  @click="confirmAction = { type: 'deactivate', member: m }"
-                >
-                  Nonaktifkan
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="btn btn-sm btn-outline-success me-1"
-                  @click="confirmAction = { type: 'activate', member: m }"
-                >
-                  Aktifkan
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-danger"
-                  @click="confirmAction = { type: 'delete', member: m }"
-                >
-                  Hapus
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="p-3 border-top border-ow">
-        <PaginationBar
-          :meta="meta"
-          @change="
-            (p) => {
-              currentPage = p
-              loadMembers()
-            }
-          "
-        />
-      </div>
-    </div>
+    <SearchFilterBar v-model="search" placeholder="Cari nama, email, atau nomor anggota">
+      <select v-model="filters.status" class="form-select w-auto" aria-label="Status anggota">
+        <option value="">Semua status</option>
+        <option value="active">Aktif</option>
+        <option value="inactive">Nonaktif</option>
+      </select>
+    </SearchFilterBar>
+    <DataTable
+      :columns="columns"
+      :rows="items"
+      :loading="loading"
+      :error="error"
+      has-actions
+      empty-text="Belum ada anggota."
+      @retry="load"
+    >
+      <template #cell-phone="{ row }">{{ row.phone || '-' }}</template>
+      <template #cell-status="{ row }"><StatusBadge type="active" :value="row.status" /></template>
+      <template #actions="{ row }">
+        <button class="btn btn-sm btn-outline-primary" @click="openForm(row)">Ubah</button>
+        <button class="btn btn-sm btn-outline-primary" @click="openPw(row)">
+          Atur ulang sandi
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" @click="toggleTarget = row">
+          {{ row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}
+        </button>
+        <button class="btn btn-sm btn-outline-danger" @click="delTarget = row">Hapus</button>
+      </template>
+    </DataTable>
+    <PaginationBar :meta="meta" @change="page = $event" />
 
     <FormModal
-      :show="showMemberModal"
-      :title="editingMember ? 'Ubah Data Anggota' : 'Daftarkan Anggota Baru'"
-      :loading="savingMember"
-      @submit="submitMember"
-      @close="showMemberModal = false"
+      :show="showForm"
+      :title="editing ? 'Ubah Anggota' : 'Daftarkan Anggota'"
+      :busy="busy"
+      :error="formError"
+      @submit="save"
+      @cancel="showForm = false"
     >
-      <div v-if="memberErrorMsg" class="alert alert-danger py-2 small">{{ memberErrorMsg }}</div>
-
       <div class="mb-3">
-        <label class="form-label">Nama Lengkap *</label>
-        <input v-model="memberForm.name" type="text" class="form-control" required />
+        <label for="mname" class="form-label">Nama</label>
+        <input
+          id="mname"
+          v-model="form.name"
+          class="form-control"
+          :class="{ 'is-invalid': errs.name }"
+        />
+        <div class="invalid-feedback">{{ errs.name }}</div>
       </div>
       <div class="mb-3">
-        <label class="form-label">Email *</label>
-        <input v-model="memberForm.email" type="email" class="form-control" required />
+        <label for="memail" class="form-label">Email</label>
+        <input
+          id="memail"
+          v-model="form.email"
+          type="email"
+          class="form-control"
+          :class="{ 'is-invalid': errs.email }"
+        />
+        <div class="invalid-feedback">{{ errs.email }}</div>
       </div>
-
-      <template v-if="!editingMember">
+      <template v-if="!editing">
         <div class="mb-3">
-          <label class="form-label">Kata Sandi (diketik langsung oleh anggota) *</label>
-          <input v-model="memberForm.password" type="password" class="form-control" required />
-          <div class="form-text">Minimal 8 karakter, wajib memuat huruf dan angka.</div>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Konfirmasi Kata Sandi *</label>
+          <label for="mpw" class="form-label">Kata sandi</label>
           <input
-            v-model="memberForm.password_confirmation"
+            id="mpw"
+            v-model="form.password"
             type="password"
             class="form-control"
-            required
+            :class="{ 'is-invalid': errs.password }"
+            autocomplete="new-password"
           />
+          <div class="invalid-feedback">{{ errs.password }}</div>
+        </div>
+        <div class="mb-3">
+          <label for="mpwc" class="form-label">Ulangi kata sandi</label>
+          <input
+            id="mpwc"
+            v-model="form.password_confirmation"
+            type="password"
+            class="form-control"
+            :class="{ 'is-invalid': errs.password_confirmation }"
+            autocomplete="new-password"
+          />
+          <div class="invalid-feedback">{{ errs.password_confirmation }}</div>
         </div>
       </template>
-
       <div class="mb-3">
-        <label class="form-label">Nomor Telepon</label>
-        <input v-model="memberForm.phone" type="text" class="form-control" />
+        <label for="mphone" class="form-label">Telepon</label>
+        <input
+          id="mphone"
+          v-model="form.phone"
+          class="form-control"
+          :class="{ 'is-invalid': errs.phone }"
+        />
+        <div class="invalid-feedback">{{ errs.phone }}</div>
       </div>
-      <div class="mb-0">
-        <label class="form-label">Alamat</label>
-        <textarea v-model="memberForm.address" class="form-control" rows="2"></textarea>
+      <div class="mb-3">
+        <label for="maddr" class="form-label">Alamat</label>
+        <textarea
+          id="maddr"
+          v-model="form.address"
+          rows="2"
+          class="form-control"
+          :class="{ 'is-invalid': errs.address }"
+        ></textarea>
+        <div class="invalid-feedback">{{ errs.address }}</div>
       </div>
     </FormModal>
 
     <FormModal
-      :show="Boolean(resetTarget)"
-      :title="`Atur Ulang Sandi — ${resetTarget?.name}`"
-      :loading="resetting"
-      @submit="submitResetPassword"
-      @close="resetTarget = null"
+      :show="!!pwTarget"
+      :title="`Atur ulang sandi — ${pwTarget?.name}`"
+      :busy="busy"
+      :error="pwError"
+      @submit="savePw"
+      @cancel="pwTarget = null"
     >
-      <div v-if="resetError" class="alert alert-danger py-2 small">{{ resetError }}</div>
       <div class="mb-3">
-        <label class="form-label">Kata Sandi Baru *</label>
-        <input v-model="resetForm.password" type="password" class="form-control" required />
-        <div class="form-text">Minimal 8 karakter, wajib memuat huruf dan angka.</div>
-      </div>
-      <div class="mb-0">
-        <label class="form-label">Konfirmasi Kata Sandi Baru *</label>
+        <label for="rpw" class="form-label">Kata sandi baru</label>
         <input
-          v-model="resetForm.password_confirmation"
+          id="rpw"
+          v-model="pw.password"
           type="password"
           class="form-control"
-          required
+          :class="{ 'is-invalid': pwErrs.password }"
+          autocomplete="new-password"
         />
+        <div class="invalid-feedback">{{ pwErrs.password }}</div>
+      </div>
+      <div class="mb-3">
+        <label for="rpwc" class="form-label">Ulangi kata sandi baru</label>
+        <input
+          id="rpwc"
+          v-model="pw.password_confirmation"
+          type="password"
+          class="form-control"
+          :class="{ 'is-invalid': pwErrs.password_confirmation }"
+          autocomplete="new-password"
+        />
+        <div class="invalid-feedback">{{ pwErrs.password_confirmation }}</div>
       </div>
     </FormModal>
 
     <ConfirmModal
-      :show="Boolean(confirmAction)"
-      :title="
-        confirmAction?.type === 'deactivate'
-          ? 'Nonaktifkan Anggota'
-          : confirmAction?.type === 'activate'
-            ? 'Aktifkan Anggota'
-            : 'Hapus Anggota'
-      "
-      :message="
-        confirmAction?.type === 'deactivate'
-          ? `Nonaktifkan akun ${confirmAction?.member?.name}? Anggota tidak akan bisa login atau memesan buku.`
-          : confirmAction?.type === 'activate'
-            ? `Aktifkan kembali akun ${confirmAction?.member?.name}?`
-            : `Hapus permanen anggota ${confirmAction?.member?.name}? (Hanya berhasil jika belum pernah bertransaksi).`
-      "
-      :danger="confirmAction?.type !== 'activate'"
-      :loading="actionLoading"
-      @confirm="executeConfirmAction"
-      @cancel="confirmAction = null"
+      :show="!!toggleTarget"
+      :title="toggleTarget?.status === 'active' ? 'Nonaktifkan anggota' : 'Aktifkan anggota'"
+      :confirm-text="toggleTarget?.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'"
+      :busy="busy"
+      :message="`${toggleTarget?.status === 'active' ? 'Nonaktifkan' : 'Aktifkan kembali'} anggota ${toggleTarget?.name}?`"
+      @confirm="doToggle"
+      @cancel="toggleTarget = null"
+    />
+    <ConfirmModal
+      :show="!!delTarget"
+      title="Hapus anggota"
+      confirm-text="Hapus"
+      danger
+      :busy="busy"
+      :message="`Hapus anggota ${delTarget?.name}? Tindakan ini tidak dapat dibatalkan.`"
+      @confirm="doDelete"
+      @cancel="delTarget = null"
     />
   </div>
 </template>

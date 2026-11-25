@@ -1,66 +1,259 @@
+/*
+ * Omah Wacan — token visual.
+ * Palet diambil dari batik sogan: tarum (nila) sebagai warna utama, soga (cokelat)
+ * sebagai aksen, di atas "kertas" abu kehijauan. Huruf: Literata (judul) dan
+ * Plus Jakarta Sans (antarmuka).
+ */
 :root {
-  --ow-bg: #fbf7ee;
+  --ow-paper: #f2f3ef;
   --ow-surface: #ffffff;
-  --ow-primary: #1f5c4a;
-  --ow-primary-dark: #17483a;
-  --ow-accent: #c9a227;
-  --ow-text: #2b2b28;
-  --ow-text-muted: #6b6b66;
-  --ow-border: #e2dfd3;
-  --ow-danger: #b3392f;
+  --ow-ink: #1e2422;
+  --ow-ink-soft: #545c59;
+  --ow-line: #d7dbd3;
+  --ow-tarum: #23346a;
+  --ow-tarum-dark: #1a2752;
+  --ow-tarum-tint: #e4e8f2;
+  --ow-soga: #8a5a2b;
+  --ow-daun: #2f6b3f;
+  --ow-bata: #a23a2a;
+
+  --ow-font-display: 'Literata', Georgia, 'Times New Roman', serif;
+  --ow-font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Nama lama tetap dipakai halaman lain; diarahkan ke token baru. */
+  --ow-bg: var(--ow-paper);
+  --ow-text: var(--ow-ink);
+  --ow-text-muted: var(--ow-ink-soft);
+  --ow-border: var(--ow-line);
+  --ow-primary: var(--ow-tarum);
+  --ow-primary-dark: var(--ow-tarum-dark);
+  --ow-accent: var(--ow-soga);
+  --ow-danger: var(--ow-bata);
+
+  --bs-body-bg: var(--ow-paper);
+  --bs-body-color: var(--ow-ink);
+  --bs-body-font-family: var(--ow-font-ui);
+  --bs-body-line-height: 1.55;
+  --bs-border-color: var(--ow-line);
+  --bs-primary: var(--ow-tarum);
+  --bs-primary-rgb: 35, 52, 106;
+  --bs-link-color: var(--ow-tarum);
+  --bs-link-color-rgb: 35, 52, 106;
+  --bs-link-hover-color: var(--ow-tarum-dark);
+  --bs-link-hover-color-rgb: 26, 39, 82;
+  --bs-success-rgb: 47, 107, 63;
+  --bs-danger-rgb: 162, 58, 42;
 }
 
 body {
-  background-color: var(--ow-bg);
-  color: var(--ow-text);
-  font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
-  font-size: 16px;
-  margin: 0;
-  padding: 0;
+  background: var(--ow-paper);
+  color: var(--ow-ink);
+  font-family: var(--ow-font-ui);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3,
-h4,
-h5,
-h6 {
+.ow-display {
+  font-family: var(--ow-font-display);
   font-weight: 600;
-  color: var(--ow-text);
+  letter-spacing: -0.01em;
+  color: var(--ow-ink);
 }
 
+a {
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ow-tarum);
+  outline-offset: 2px;
+}
+
+.text-muted,
+.text-secondary {
+  color: var(--ow-ink-soft) !important;
+}
+
+/* ---------- Tombol ---------- */
+.btn {
+  min-height: 44px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+.btn-sm {
+  min-height: 38px;
+  padding-inline: 0.9rem;
+}
+.btn-primary {
+  --bs-btn-bg: var(--ow-tarum);
+  --bs-btn-border-color: var(--ow-tarum);
+  --bs-btn-hover-bg: var(--ow-tarum-dark);
+  --bs-btn-hover-border-color: var(--ow-tarum-dark);
+  --bs-btn-active-bg: var(--ow-tarum-dark);
+  --bs-btn-active-border-color: var(--ow-tarum-dark);
+  --bs-btn-disabled-bg: #8f97ad;
+  --bs-btn-disabled-border-color: #8f97ad;
+  --bs-btn-focus-shadow-rgb: 35, 52, 106;
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--ow-tarum);
+  --bs-btn-border-color: var(--ow-tarum);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--ow-tarum);
+  --bs-btn-hover-border-color: var(--ow-tarum);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--ow-tarum-dark);
+  --bs-btn-active-border-color: var(--ow-tarum-dark);
+  --bs-btn-disabled-color: var(--ow-ink-soft);
+  --bs-btn-disabled-border-color: var(--ow-line);
+  --bs-btn-focus-shadow-rgb: 35, 52, 106;
+}
+.btn-danger,
+.btn-outline-danger {
+  --bs-danger: var(--ow-bata);
+}
+
+/* ---------- Formulir ---------- */
+.form-control,
+.form-select {
+  min-height: 44px;
+  border-radius: 6px;
+  border-color: var(--ow-line);
+}
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--ow-tarum);
+  box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
+}
+
+/* ---------- Pagination ---------- */
+.pagination {
+  --bs-pagination-color: var(--ow-ink);
+  --bs-pagination-bg: transparent;
+  --bs-pagination-border-color: var(--ow-line);
+  --bs-pagination-hover-color: var(--ow-tarum);
+  --bs-pagination-hover-bg: var(--ow-tarum-tint);
+  --bs-pagination-hover-border-color: var(--ow-line);
+  --bs-pagination-active-bg: var(--ow-tarum);
+  --bs-pagination-active-border-color: var(--ow-tarum);
+  --bs-pagination-disabled-bg: transparent;
+  --bs-pagination-focus-box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.2);
+  --bs-pagination-border-radius: 6px;
+}
+.page-link {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Bagian umum ---------- */
 .ow-card {
-  background-color: var(--ow-surface);
-  border: 1px solid var(--ow-border);
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-line);
+  border-radius: 8px;
+  padding: 1rem;
+}
+.ow-page-title {
+  font-family: var(--ow-font-display);
+  font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ow-ink);
+}
+.ow-brand {
+  color: var(--ow-ink);
+  text-decoration: none;
+}
+.modal-content {
   border-radius: 10px;
 }
 
-.btn-ow-primary {
-  background-color: var(--ow-primary);
-  border-color: var(--ow-primary);
-  color: #ffffff;
-  border-radius: 8px;
+/* Penyaring berbentuk tab: garis bawah menandai yang aktif. */
+.ow-chip {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 0.5rem 0.15rem;
   min-height: 44px;
+  color: var(--ow-ink-soft);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ow-chip:hover {
+  color: var(--ow-ink);
+}
+.ow-chip.active {
+  color: var(--ow-tarum);
+  border-bottom-color: var(--ow-tarum);
+  font-weight: 600;
+}
+.ow-tabs {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--ow-line);
+}
+.ow-tabs::-webkit-scrollbar {
+  display: none;
 }
 
-.btn-ow-primary:hover,
-.btn-ow-primary:focus {
-  background-color: var(--ow-primary-dark);
-  border-color: var(--ow-primary-dark);
-  color: #ffffff;
+/* tabel jadi kartu di ponsel */
+@media (max-width: 767.98px) {
+  .ow-table thead {
+    display: none;
+  }
+  .ow-table,
+  .ow-table tbody,
+  .ow-table tr,
+  .ow-table td {
+    display: block;
+    width: 100%;
+  }
+  .ow-table tr {
+    background: var(--ow-surface);
+    border: 1px solid var(--ow-line);
+    border-radius: 8px;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .ow-table td {
+    border: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.35rem 0;
+    text-align: right;
+  }
+  .ow-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--ow-ink-soft);
+    text-align: left;
+  }
+  .ow-table td.ow-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .ow-table td.ow-actions::before {
+    display: none;
+  }
 }
 
-.btn-ow-danger {
-  background-color: var(--ow-danger);
-  border-color: var(--ow-danger);
-  color: #ffffff;
-  border-radius: 8px;
-}
-
-.text-ow-muted {
-  color: var(--ow-text-muted);
-}
-
-.border-ow {
-  border-color: var(--ow-border) !important;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

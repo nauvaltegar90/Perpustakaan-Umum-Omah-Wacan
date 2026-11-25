@@ -1,7 +1,6 @@
 <template>
-  <div class="d-flex justify-content-center align-items-center py-5">
-    <div class="spinner-border" style="color: var(--ow-primary)" role="status">
-      <span class="visually-hidden">Memuat...</span>
-    </div>
+  <div class="text-center py-5 text-muted" role="status">
+    <div class="spinner-border mb-2" style="color: var(--ow-tarum)" aria-hidden="true"></div>
+    <div>Memuat…</div>
   </div>
 </template>

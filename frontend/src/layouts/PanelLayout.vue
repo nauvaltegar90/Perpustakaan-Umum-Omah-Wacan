@@ -1,76 +1,60 @@
 <script setup>
-import { useAuthStore } from '@/stores/auth'
+import { RouterView } from 'vue-router'
+import TopBar from '@/components/TopBar.vue'
+import SidebarMenu from '@/components/SidebarMenu.vue'
+import BottomNav from '@/components/BottomNav.vue'
 import { useUiStore } from '@/stores/ui'
-import { useRouter } from 'vue-router'
-import { ROLE_LABELS } from '@/utils/labels'
 
-const auth = useAuthStore()
 const ui = useUiStore()
-const router = useRouter()
-const appName = import.meta.env.VITE_APP_NAME || 'Omah Wacan'
-
-async function handleLogout() {
-  await auth.logout()
-  router.push('/login')
-}
+const nav = [
+  { to: '/panel/dashboard', icon: 'bi-speedometer2', label: 'Dasbor' },
+  { to: '/panel/books', icon: 'bi-book', label: 'Buku' },
+  { to: '/panel/loans', icon: 'bi-arrow-left-right', label: 'Pinjam' },
+  { to: '/panel/fines', icon: 'bi-cash-coin', label: 'Denda' },
+]
 </script>
 
 <template>
-  <div class="min-vh-100 d-flex">
-    <aside
-      class="text-white p-3 d-flex flex-column"
-      :class="ui.sidebarOpen ? 'd-flex position-fixed top-0 start-0 h-100' : 'd-none d-lg-flex'"
-      style="width: 250px; background-color: var(--ow-primary); min-height: 100vh; z-index: 1050"
-    >
-      <div class="fw-bold fs-5 mb-4 d-flex justify-content-between align-items-center">
-        <span class="d-flex align-items-center gap-2">
-          <i class="bi bi-book-half"></i>
-          <span>{{ appName }}</span>
-        </span>
-        <button type="button" class="btn btn-sm text-white d-lg-none" @click="ui.closeSidebar">
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-      <nav class="nav flex-column gap-1 flex-grow-1" @click="ui.closeSidebar">
-        <router-link class="nav-link text-white" to="/panel/dashboard">Dashboard</router-link>
-        <router-link class="nav-link text-white" to="/panel/loans">Peminjaman</router-link>
-        <router-link class="nav-link text-white" to="/panel/books">Buku</router-link>
-        <router-link class="nav-link text-white" to="/panel/members">Anggota</router-link>
-        <router-link class="nav-link text-white" to="/panel/fines">Denda</router-link>
-        <router-link v-if="auth.isAdmin" class="nav-link text-white" to="/panel/librarians"
-          >Petugas</router-link
-        >
-        <router-link v-if="auth.isAdmin" class="nav-link text-white" to="/panel/settings"
-          >Pengaturan</router-link
-        >
-        <router-link class="nav-link text-white" to="/panel/account">Akun</router-link>
-      </nav>
-    </aside>
-
-    <div class="flex-grow-1 d-flex flex-column">
-      <header
-        class="bg-white border-bottom border-ow px-4 py-3 d-flex justify-content-between align-items-center"
-      >
-        <button
-          type="button"
-          class="btn btn-sm btn-outline-secondary d-lg-none"
-          @click="ui.toggleSidebar"
-        >
-          <i class="bi bi-list"></i>
-        </button>
-        <div class="ms-auto d-flex align-items-center gap-3">
-          <span class="fw-medium">{{ auth.user?.name }}</span>
-          <span class="badge bg-light text-dark border">{{
-            ROLE_LABELS[auth.role] || auth.role
-          }}</span>
-          <button type="button" class="btn btn-sm btn-outline-danger" @click="handleLogout">
-            Keluar
-          </button>
-        </div>
-      </header>
-      <main class="p-4 flex-grow-1">
-        <slot />
+  <div class="d-flex flex-column min-vh-100">
+    <TopBar menu-button />
+    <div class="d-flex flex-grow-1 position-relative">
+      <div
+        v-if="ui.sidebarOpen"
+        class="d-lg-none position-fixed top-0 start-0 w-100 h-100"
+        style="background: rgba(0, 0, 0, 0.4); z-index: 1039"
+        @click="ui.sidebarOpen = false"
+      ></div>
+      <aside class="ow-sidebar" :class="{ open: ui.sidebarOpen }">
+        <SidebarMenu />
+      </aside>
+      <main class="flex-grow-1 p-3 p-md-4" style="min-width: 0; padding-bottom: 5rem !important">
+        <RouterView />
       </main>
     </div>
+    <BottomNav :items="nav" />
   </div>
 </template>
+
+<style scoped>
+.ow-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--ow-primary);
+  min-height: calc(100vh - 60px);
+}
+@media (max-width: 1023.98px) {
+  .ow-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1040;
+    padding-top: 1rem;
+    transform: translateX(-100%);
+    transition: transform 0.2s;
+  }
+  .ow-sidebar.open {
+    transform: translateX(0);
+  }
+}
+</style>

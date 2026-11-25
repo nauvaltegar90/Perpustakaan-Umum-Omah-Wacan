@@ -4,10 +4,17 @@ namespace App\Services;
 
 use App\Exceptions\BusinessRuleException;
 use App\Models\Book;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class BookService
 {
+    /** Disk dan folder tempat gambar sampul disimpan; disajikan lewat GET /api/books/{book}/cover. */
+    public const COVER_DISK = 'local';
+
+    public const COVER_DIR = 'covers';
+
     /** BR-41, BR-55: stok awal sama dengan total; peringatan buku ganda kecuali $confirm. */
     public function create(array $data, bool $confirm = false): Book
     {
@@ -62,6 +69,36 @@ class BookService
         }
 
         $book->delete();
+        $this->deleteCoverFile($book->cover_path);
+    }
+
+    /** Menyimpan sampul baru; berkas lama dihapus setelah data tersimpan. */
+    public function setCover(Book $book, UploadedFile $file): Book
+    {
+        $old = $book->cover_path;
+        $path = $file->store(self::COVER_DIR, self::COVER_DISK);
+
+        $book->update(['cover_path' => $path]);
+        $this->deleteCoverFile($old);
+
+        return $book->load('category');
+    }
+
+    public function removeCover(Book $book): Book
+    {
+        $old = $book->cover_path;
+
+        $book->update(['cover_path' => null]);
+        $this->deleteCoverFile($old);
+
+        return $book->load('category');
+    }
+
+    private function deleteCoverFile(?string $path): void
+    {
+        if ($path) {
+            Storage::disk(self::COVER_DISK)->delete($path);
+        }
     }
 
     /**

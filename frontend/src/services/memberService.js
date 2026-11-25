@@ -1,28 +1,8 @@
 import api from './api'
-
-export default {
-  list(params) {
-    return api.get('/members', { params })
-  },
-  get(id) {
-    return api.get(`/members/${id}`)
-  },
-  create(payload) {
-    return api.post('/members', payload)
-  },
-  update(id, payload) {
-    return api.put(`/members/${id}`, payload)
-  },
-  resetPassword(id, payload) {
-    return api.put(`/members/${id}/password`, payload)
-  },
-  deactivate(id) {
-    return api.put(`/members/${id}/deactivate`)
-  },
-  activate(id) {
-    return api.put(`/members/${id}/activate`)
-  },
-  remove(id) {
-    return api.delete(`/members/${id}`)
-  },
-}
+export const list = (params) => api.get('/members', { params }).then((r) => r.data)
+export const create = (p) => api.post('/members', p).then((r) => r.data.data)
+export const update = (id, p) => api.put(`/members/${id}`, p).then((r) => r.data.data)
+export const resetPassword = (id, p) => api.put(`/members/${id}/password`, p).then((r) => r.data)
+export const deactivate = (id) => api.put(`/members/${id}/deactivate`).then((r) => r.data.data)
+export const activate = (id) => api.put(`/members/${id}/activate`).then((r) => r.data.data)
+export const remove = (id) => api.delete(`/members/${id}`).then((r) => r.data)

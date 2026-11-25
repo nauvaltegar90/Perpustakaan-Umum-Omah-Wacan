@@ -19,6 +19,7 @@ class Book extends Model
     protected $fillable = [
         'category_id', 'title', 'author', 'publisher', 'published_year', 'isbn',
         'shelf_location', 'description', 'print_status', 'total_copies', 'available_copies',
+        'cover_path',
     ];
 
     protected function casts(): array

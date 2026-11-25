@@ -1,24 +1,26 @@
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import PublicLayout from '@/layouts/PublicLayout.vue'
-import MemberLayout from '@/layouts/MemberLayout.vue'
-import PanelLayout from '@/layouts/PanelLayout.vue'
+import { RouterView, useRouter } from 'vue-router'
 import ToastHost from '@/components/ToastHost.vue'
+import { setApiHandlers } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 
-const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const ui = useUiStore()
 
-const activeLayout = computed(() => {
-  const layout = route.meta.layout || 'public'
-  if (layout === 'member') return MemberLayout
-  if (layout === 'panel') return PanelLayout
-  return PublicLayout
+setApiHandlers({
+  onUnauthorized: (message) => {
+    auth.clear()
+    ui.pushToast('error', message || 'Sesi berakhir, silakan masuk lagi.')
+    router.push({ name: 'login' })
+  },
+  onForbidden: () => router.push({ name: 'forbidden' }),
+  onToast: (type, message) => ui.pushToast(type, message),
 })
 </script>
 
 <template>
+  <RouterView />
   <ToastHost />
-  <component :is="activeLayout">
-    <router-view />
-  </component>
 </template>

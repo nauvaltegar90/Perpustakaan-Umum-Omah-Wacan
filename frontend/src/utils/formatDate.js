@@ -1,69 +1,53 @@
-const MONTHS_ID = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-]
-const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+const TZ = 'Asia/Jakarta'
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 
-export function formatDate(dateStr) {
-  if (!dateStr) return '-'
-  const clean = String(dateStr).slice(0, 10)
-  const parts = clean.split('-')
-  if (parts.length !== 3) return dateStr
-  const year = parts.at(0)
-  const monthIdx = parseInt(parts.at(1), 10) - 1
-  const day = parseInt(parts.at(2), 10)
-  return `${day} ${MONTHS_ID.at(monthIdx) || parts.at(1)} ${year}`
+// Tanggal-saja (YYYY-MM-DD): diformat sebagai teks agar tidak mundur sehari.
+export function formatDate(value) {
+  if (!value) return '-'
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+  if (m && value.length === 10) return `${Number(m[3])} ${BULAN[Number(m[2]) - 1]} ${m[1]}`
+  return formatDateOnlyFromDateTime(value)
 }
 
-export function formatDateTime(isoStr) {
-  if (!isoStr) return '-'
-  const date = new Date(isoStr)
-  if (Number.isNaN(date.getTime())) return isoStr
-
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Jakarta',
-    weekday: 'short',
+function jakartaParts(value) {
+  const d = new Date(value)
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TZ,
     year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+    month: 'numeric',
+    day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
-  })
-
-  const parts = {}
-  for (const part of formatter.formatToParts(date)) {
-    parts[part.type] = part.value
+    hourCycle: 'h23',
+    weekday: 'long',
+  }).formatToParts(d)
+  const get = (t) => parts.find((p) => p.type === t)?.value
+  const wd = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(d)
+  const idx = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(wd)
+  return {
+    year: get('year'),
+    month: Number(get('month')),
+    day: Number(get('day')),
+    hour: get('hour'),
+    minute: get('minute'),
+    weekday: HARI[idx],
   }
-
-  const weekdayMap = {
-    Sun: DAYS_ID.at(0),
-    Mon: DAYS_ID.at(1),
-    Tue: DAYS_ID.at(2),
-    Wed: DAYS_ID.at(3),
-    Thu: DAYS_ID.at(4),
-    Fri: DAYS_ID.at(5),
-    Sat: DAYS_ID.at(6),
-  }
-
-  const dayName = weekdayMap[parts.weekday] || ''
-  const dayNum = parseInt(parts.day, 10)
-  const monthName = MONTHS_ID.at(parseInt(parts.month, 10) - 1) || parts.month
-  const hour = parts.hour === '24' ? '00' : parts.hour
-  return `${dayName}, ${dayNum} ${monthName} ${parts.year} ${hour}.${parts.minute}`
 }
 
-export function formatHour(timeStr) {
-  if (!timeStr) return '-'
-  return String(timeStr).replace(':', '.')
+function formatDateOnlyFromDateTime(value) {
+  const p = jakartaParts(value)
+  return `${p.day} ${BULAN[p.month - 1]} ${p.year}`
+}
+
+// Tanggal-waktu ISO: "Rabu, 11 Nov 2026 10.00"
+export function formatDateTime(value) {
+  if (!value) return '-'
+  const p = jakartaParts(value)
+  return `${p.weekday}, ${p.day} ${BULAN[p.month - 1]} ${p.year} ${p.hour}.${p.minute}`
+}
+
+export function formatTime(value) {
+  if (!value) return '-'
+  return String(value).slice(0, 5).replace(':', '.')
 }

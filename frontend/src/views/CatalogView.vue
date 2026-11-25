@@ -1,279 +1,260 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import * as bookService from '@/services/bookService'
+import * as categoryService from '@/services/categoryService'
+import * as loanService from '@/services/loanService'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
-import bookService from '@/services/bookService'
-import categoryService from '@/services/categoryService'
-import loanService from '@/services/loanService'
-import fineService from '@/services/fineService'
 import { useDebounce } from '@/composables/useDebounce'
-import { formatDateTime } from '@/utils/formatDate'
+import { usePaginatedList } from '@/composables/usePaginatedList'
+import { useOrderBook } from '@/composables/useOrderBook'
 import BookCard from '@/components/BookCard.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
-import ConfirmModal from '@/components/ConfirmModal.vue'
-import QuotaBadge from '@/components/QuotaBadge.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import AlertMessage from '@/components/AlertMessage.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ConfirmModal from '@/components/ConfirmModal.vue'
+import QuotaBadge from '@/components/QuotaBadge.vue'
 
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
-const ui = useUiStore()
+const memberMode = computed(() => route.path.startsWith('/member') && auth.isMember)
+const canOrder = computed(() => (auth.isLoggedIn ? auth.isMember : true))
 
-const isMemberMode = computed(() => route.path.startsWith('/member') || auth.isMember)
-
-const books = ref([])
-const meta = ref({ current_page: 1, last_page: 1, per_page: 12, total: 0 })
+const search = ref('')
+const debounced = useDebounce(search)
+const filters = reactive({ search: '', category_id: '' })
 const categories = ref([])
 const quota = ref(null)
-const unpaidFineTotal = ref(0)
 
-const searchInput = ref('')
-const debouncedSearch = useDebounce(searchInput, 400)
-const selectedCategory = ref(null)
-const availableOnly = ref(false)
-const currentPage = ref(1)
+const { items, meta, loading, error, page, load } = usePaginatedList(bookService.list, filters, 12)
 
-const loading = ref(true)
-const error = ref('')
+watch(debounced, (v) => (filters.search = v.trim()))
 
-const selectedBook = ref(null)
-const ordering = ref(false)
-const orderError = ref('')
+const shortName = (name) => name.replace(/^Buku\s+/i, '')
+const totalBooks = computed(() => categories.value.reduce((n, c) => n + (c.books_count ?? 0), 0))
+const activeCategory = computed(() => categories.value.find((c) => c.id === filters.category_id))
 
-async function loadBooks() {
-  loading.value = true
-  error.value = ''
-  try {
-    const params = { page: currentPage.value, per_page: 12 }
-    if (debouncedSearch.value.trim()) params.search = debouncedSearch.value.trim()
-    if (selectedCategory.value) params.category_id = selectedCategory.value
-    if (availableOnly.value) params.available = 1
-
-    const res = await bookService.list(params)
-    books.value = res.data?.data || []
-    if (res.data?.meta) meta.value = res.data.meta
-  } catch (err) {
-    error.value = err.response?.data?.message || 'Data gagal dimuat. Coba lagi.'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function loadCategories() {
-  try {
-    const res = await categoryService.list()
-    categories.value = res.data?.data || []
-  } catch {
-    // Abaikan
-  }
-}
-
-async function loadMemberContext() {
-  if (!auth.isMember) return
-  try {
-    const [qRes, fRes] = await Promise.all([loanService.myQuota(), fineService.myFines()])
-    quota.value = qRes.data?.data || null
-    unpaidFineTotal.value = fRes.data?.total_unpaid || 0
-  } catch {
-    // Abaikan
-  }
-}
-
-watch([debouncedSearch, selectedCategory, availableOnly], () => {
-  currentPage.value = 1
-  loadBooks()
+const resultLabel = computed(() => {
+  const total = meta.value.total ?? items.value.length
+  let label = `${total} judul`
+  if (activeCategory.value) label += ` ${shortName(activeCategory.value.name).toLowerCase()}`
+  if (filters.search) label += ` untuk “${filters.search}”`
+  return label
 })
 
-function handlePageChange(page) {
-  currentPage.value = page
-  loadBooks()
+const emptyMessage = computed(() =>
+  filters.search
+    ? `Tidak ada judul atau penulis yang cocok dengan “${filters.search}”. Coba kata lain.`
+    : 'Belum ada buku di jenis ini.',
+)
+
+function resetFilters() {
+  search.value = ''
+  filters.search = ''
+  filters.category_id = ''
 }
 
-function handleOrderClick(book) {
-  if (!auth.isLoggedIn) {
-    router.push('/login')
-    return
-  }
-  if (!auth.isMember) {
-    ui.pushToast(
-      'danger',
-      'Petugas atau admin yang ingin memesan harus memakai akun anggota sendiri.',
-    )
-    return
-  }
-  orderError.value = ''
-  selectedBook.value = book
-}
-
-async function confirmOrder() {
-  if (!selectedBook.value) return
-  ordering.value = true
-  orderError.value = ''
+async function loadQuota() {
+  if (!memberMode.value) return
   try {
-    const res = await loanService.place([selectedBook.value.id])
-    const deadline = formatDateTime(res.data?.data?.pickup_deadline)
-    ui.pushToast('success', `Berhasil. Ambil sebelum ${deadline}.`)
-    selectedBook.value = null
-    await Promise.all([loadBooks(), loadMemberContext()])
-  } catch (err) {
-    orderError.value = err.response?.data?.message || 'Gagal memesan buku.'
-  } finally {
-    ordering.value = false
+    quota.value = await loanService.myQuota()
+  } catch {
+    quota.value = null
   }
 }
 
-onMounted(() => {
-  loadCategories()
-  loadBooks()
-  loadMemberContext()
+const order = useOrderBook(async () => {
+  await Promise.all([load(), loadQuota()])
+})
+
+function detailRoute(book) {
+  return { name: memberMode.value ? 'member-book-detail' : 'book-detail', params: { id: book.id } }
+}
+
+onMounted(async () => {
+  try {
+    categories.value = await categoryService.list()
+  } catch {
+    categories.value = []
+  }
+  loadQuota()
 })
 </script>
 
 <template>
   <div>
-    <div
-      v-if="auth.isMember && unpaidFineTotal > 0"
-      class="alert alert-warning d-flex justify-content-between align-items-center mb-4"
-      role="alert"
-    >
-      <span>
-        <i class="bi bi-exclamation-triangle-fill me-2"></i>
-        Lunasi denda di meja petugas untuk bisa memesan lagi.
-      </span>
-      <router-link to="/member/fines" class="btn btn-sm btn-warning fw-medium"
-        >Lihat Denda</router-link
+    <section class="ow-intro">
+      <h1 class="ow-intro__title">Mau baca apa hari ini?</h1>
+      <p class="ow-intro__lede">
+        Pesan dari rumah, lalu ambil bukunya di meja petugas pada jam buka.
+      </p>
+      <label for="catalog-search" class="visually-hidden">Cari judul atau penulis</label>
+      <div class="ow-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input
+          id="catalog-search"
+          v-model="search"
+          type="search"
+          class="ow-search__input"
+          placeholder="Cari judul atau nama penulis"
+          autocomplete="off"
+        />
+      </div>
+    </section>
+
+    <div v-if="memberMode && quota" class="mb-3">
+      <QuotaBadge :active="quota.active" :max="quota.max" />
+    </div>
+
+    <div class="ow-tabs" role="group" aria-label="Saring menurut jenis buku">
+      <button
+        type="button"
+        class="ow-chip"
+        :class="{ active: filters.category_id === '' }"
+        :aria-pressed="filters.category_id === ''"
+        @click="filters.category_id = ''"
       >
+        Semua <span class="ow-chip__count">{{ totalBooks || '' }}</span>
+      </button>
+      <button
+        v-for="c in categories"
+        :key="c.id"
+        type="button"
+        class="ow-chip"
+        :class="{ active: filters.category_id === c.id }"
+        :aria-pressed="filters.category_id === c.id"
+        @click="filters.category_id = c.id"
+      >
+        {{ shortName(c.name) }} <span class="ow-chip__count">{{ c.books_count }}</span>
+      </button>
     </div>
 
-    <div
-      class="p-4 mb-3 text-white position-relative overflow-hidden"
-      style="
-        background-color: var(--ow-primary);
-        border-radius: 12px;
-        border-bottom: 4px solid var(--ow-accent);
-      "
-    >
-      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
-        <div>
-          <span
-            class="badge mb-2 px-3 py-1"
-            style="background-color: rgba(255, 255, 255, 0.15); color: #fbf7ee"
-          >
-            Perpustakaan Umum Omah Wacan
-          </span>
-          <h1 class="h2 text-white mb-2">Jelajahi Koleksi Buku & Pesan dari Rumah</h1>
-          <p class="mb-0" style="color: rgba(255, 255, 255, 0.85); max-width: 620px">
-            Temukan beragam buku bacaan, pendidikan, referensi, dan akademik. Periksa ketersediaan
-            stok secara langsung sebelum berkunjung ke meja layanan.
-          </p>
-        </div>
-        <QuotaBadge v-if="auth.isMember && quota" :active="quota.active" :max="quota.max" />
-      </div>
-    </div>
+    <p v-if="!error && items.length" class="ow-count" aria-live="polite">{{ resultLabel }}</p>
 
-    <div class="ow-card p-3 mb-4">
-      <div class="row g-3 align-items-center mb-3">
-        <div class="col-12 col-md-8">
-          <div class="input-group">
-            <span class="input-group-text bg-white border-end-0">
-              <i class="bi bi-search text-ow-muted"></i>
-            </span>
-            <input
-              v-model="searchInput"
-              type="search"
-              class="form-control border-start-0 ps-0"
-              placeholder="Cari berdasarkan judul buku atau nama penulis..."
-            />
-          </div>
-        </div>
-        <div class="col-12 col-md-4 d-flex justify-content-md-end">
-          <div class="form-check form-switch">
-            <input
-              id="availOnly"
-              v-model="availableOnly"
-              class="form-check-input"
-              type="checkbox"
-            />
-            <label class="form-check-label fw-medium" for="availOnly"
-              >Tampilkan yang tersedia saja</label
-            >
-          </div>
-        </div>
-      </div>
+    <LoadingSpinner v-if="loading && !items.length" />
+    <AlertMessage v-else-if="error" :message="error" retry @retry="load" />
+    <EmptyState v-else-if="!items.length" icon="bi-search" :message="emptyMessage">
+      <button
+        v-if="filters.search || filters.category_id"
+        type="button"
+        class="btn btn-sm btn-outline-primary mt-3"
+        @click="resetFilters"
+      >
+        Tampilkan semua buku
+      </button>
+    </EmptyState>
 
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="small text-ow-muted me-1">Jenis Buku:</span>
+    <div v-else class="ow-shelf" :class="{ 'is-loading': loading }">
+      <BookCard v-for="b in items" :key="b.id" :book="b" :to="detailRoute(b)">
         <button
+          v-if="canOrder"
           type="button"
-          class="btn btn-sm rounded-pill px-3"
-          :class="selectedCategory === null ? 'btn-ow-primary' : 'btn-outline-secondary'"
-          style="min-height: 36px"
-          @click="selectedCategory = null"
+          class="btn btn-sm btn-outline-primary"
+          :disabled="b.available_copies <= 0"
+          :aria-label="`Pesan ${b.title}`"
+          @click="order.ask(b)"
         >
-          Semua Koleksi
+          Pesan
         </button>
-        <button
-          v-for="cat in categories"
-          :key="cat.id"
-          type="button"
-          class="btn btn-sm rounded-pill px-3"
-          :class="selectedCategory === cat.id ? 'btn-ow-primary' : 'btn-outline-secondary'"
-          style="min-height: 36px"
-          @click="selectedCategory = cat.id"
-        >
-          {{ cat.name }} <span class="opacity-75">({{ cat.books_count }})</span>
-        </button>
-      </div>
+      </BookCard>
     </div>
 
-    <LoadingSpinner v-if="loading" />
-    <AlertMessage v-else-if="error" :message="error" retryable @retry="loadBooks" />
-    <EmptyState
-      v-else-if="books.length === 0"
-      message="Buku tidak ditemukan. Coba ubah kata kunci."
-    />
-
-    <div v-else>
-      <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
-        <div v-for="book in books" :key="book.id" class="col">
-          <BookCard
-            :book="book"
-            :mode="isMemberMode ? 'member' : 'public'"
-            @order="handleOrderClick"
-          />
-        </div>
-      </div>
-
-      <PaginationBar :meta="meta" @change="handlePageChange" />
-    </div>
+    <PaginationBar :meta="meta" class="ow-pages" @change="page = $event" />
 
     <ConfirmModal
-      :show="Boolean(selectedBook)"
-      title="Konfirmasi Pemesanan Buku"
+      :show="!!order.target.value"
+      title="Pesan buku"
       confirm-text="Pesan"
-      :loading="ordering"
-      @confirm="confirmOrder"
-      @cancel="selectedBook = null"
+      :busy="order.busy.value"
+      @confirm="order.confirm"
+      @cancel="order.cancel"
     >
-      <div v-if="selectedBook">
-        <div v-if="orderError" class="alert alert-danger py-2 small">{{ orderError }}</div>
-        <p class="mb-2">Kamu akan memesan buku berikut:</p>
-        <div
-          class="p-3 rounded mb-3"
-          style="background-color: var(--ow-bg); border: 1px solid var(--ow-border)"
-        >
-          <div class="fw-bold">{{ selectedBook.title }}</div>
-          <div class="small text-ow-muted">{{ selectedBook.author }}</div>
-        </div>
-        <p class="small text-ow-muted mb-0">
-          <i class="bi bi-info-circle me-1"></i>
-          Buku wajib diambil di meja petugas paling lambat pukul 22.00 pada hari ke-2 setelah
-          pemesanan.
-        </p>
-      </div>
+      Pesan buku <strong>“{{ order.target.value?.title }}”</strong>? Setelah dipesan, ambil di
+      perpustakaan sebelum batas ambil yang akan ditampilkan.
     </ConfirmModal>
   </div>
 </template>
+
+<style scoped>
+.ow-intro {
+  max-width: 40rem;
+  margin-bottom: 2.25rem;
+}
+.ow-intro__title {
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+}
+.ow-intro__lede {
+  color: var(--ow-ink-soft);
+  font-size: 1.05rem;
+  margin: 0 0 1.5rem;
+  max-width: 34rem;
+}
+.ow-search {
+  position: relative;
+}
+.ow-search .bi {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ow-ink-soft);
+  pointer-events: none;
+}
+.ow-search__input {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 1rem 0 2.75rem;
+  font-size: 1.05rem;
+  color: var(--ow-ink);
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-line);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(30, 36, 34, 0.04);
+}
+.ow-search__input::placeholder {
+  color: #7c8481;
+}
+.ow-search__input:focus {
+  outline: none;
+  border-color: var(--ow-tarum);
+  box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
+}
+.ow-chip__count {
+  font-weight: 500;
+  font-size: 0.8em;
+  color: var(--ow-ink-soft);
+  margin-left: 0.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.ow-count {
+  margin: 1.25rem 0 1.75rem;
+  font-size: 0.9rem;
+  color: var(--ow-ink-soft);
+}
+.ow-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 2.5rem 2.25rem;
+  transition: opacity 0.15s ease;
+}
+.ow-shelf.is-loading {
+  opacity: 0.55;
+}
+.ow-pages {
+  margin-top: 3rem !important;
+}
+@media (max-width: 575.98px) {
+  .ow-intro {
+    margin-bottom: 1.75rem;
+  }
+  .ow-shelf {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+}
+</style>

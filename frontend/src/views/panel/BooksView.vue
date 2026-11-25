@@ -1,39 +1,52 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, reactive, watch, onMounted } from 'vue'
+import * as bookService from '@/services/bookService'
+import * as categoryService from '@/services/categoryService'
+import { usePaginatedList } from '@/composables/usePaginatedList'
+import { useDebounce } from '@/composables/useDebounce'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
-import bookService from '@/services/bookService'
-import categoryService from '@/services/categoryService'
-import { useDebounce } from '@/composables/useDebounce'
-import StatusBadge from '@/components/StatusBadge.vue'
+import DataTable from '@/components/DataTable.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
+import SearchFilterBar from '@/components/SearchFilterBar.vue'
 import FormModal from '@/components/FormModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import AlertMessage from '@/components/AlertMessage.vue'
-import EmptyState from '@/components/EmptyState.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import BookCover from '@/components/BookCover.vue'
+import CoverField from '@/components/CoverField.vue'
+import { errorText, fieldErrors } from '@/utils/labels'
+import { hasErrors } from '@/utils/validate'
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const search = ref('')
+const debounced = useDebounce(search)
+const filters = reactive({ search: '', category_id: '', print_status: '' })
+watch(debounced, (v) => (filters.search = v))
+const { items, meta, loading, error, page, load } = usePaginatedList(bookService.list, filters, 10)
 
-const books = ref([])
-const meta = ref({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
 const categories = ref([])
-const loading = ref(true)
-const error = ref('')
+async function loadCategories() {
+  try {
+    categories.value = await categoryService.list()
+  } catch {
+    categories.value = []
+  }
+}
+onMounted(loadCategories)
 
-const searchInput = ref('')
-const debouncedSearch = useDebounce(searchInput, 400)
-const selectedCategory = ref('')
-const selectedPrintStatus = ref('')
-const currentPage = ref(1)
+const columns = [
+  { key: 'title', label: 'Judul' },
+  { key: 'author', label: 'Penulis' },
+  { key: 'category', label: 'Jenis' },
+  { key: 'publisher', label: 'Penerbit' },
+  { key: 'published_year', label: 'Tahun' },
+  { key: 'print_status', label: 'Penerbitan' },
+  { key: 'stock', label: 'Stok' },
+  { key: 'shelf_location', label: 'Rak' },
+]
 
-const showBookModal = ref(false)
-const editingBook = ref(null)
-const savingBook = ref(false)
-const bookErrors = ref({})
-const bookErrorMsg = ref('')
-const bookForm = ref({
+const blank = () => ({
   category_id: '',
   title: '',
   author: '',
@@ -45,593 +58,538 @@ const bookForm = ref({
   print_status: 'in_print',
   total_copies: 1,
 })
+const showForm = ref(false)
+const editing = ref(null)
+const form = reactive(blank())
+const errs = ref({})
+const formError = ref('')
+const busy = ref(false)
+const similar = ref(null)
 
-const similarBook = ref(null)
-const bookToDelete = ref(null)
-const deletingBook = ref(false)
+// Sampul (khusus admin): dikirim setelah data buku tersimpan.
+const coverFile = ref(null)
+const coverRemoved = ref(false)
+const coverError = ref('')
 
-const showCategoryModal = ref(false)
-const newCategoryName = ref('')
-const editingCategory = ref(null)
-const categoryLoading = ref(false)
-
-async function loadBooks() {
-  loading.value = true
-  error.value = ''
-  try {
-    const params = { page: currentPage.value, per_page: 10 }
-    if (debouncedSearch.value.trim()) params.search = debouncedSearch.value.trim()
-    if (selectedCategory.value) params.category_id = selectedCategory.value
-    if (selectedPrintStatus.value) params.print_status = selectedPrintStatus.value
-
-    const res = await bookService.list(params)
-    books.value = res.data?.data || []
-    if (res.data?.meta) meta.value = res.data.meta
-  } catch (err) {
-    error.value = err.response?.data?.message || 'Data gagal dimuat. Coba lagi.'
-  } finally {
-    loading.value = false
-  }
+function openForm(row) {
+  coverFile.value = null
+  coverRemoved.value = false
+  coverError.value = ''
+  editing.value = row
+  Object.assign(
+    form,
+    blank(),
+    row && {
+      category_id: row.category?.id ?? '',
+      title: row.title,
+      author: row.author,
+      publisher: row.publisher ?? '',
+      published_year: row.published_year ?? '',
+      isbn: row.isbn ?? '',
+      shelf_location: row.shelf_location ?? '',
+      description: row.description ?? '',
+      print_status: row.print_status,
+      total_copies: row.total_copies,
+    },
+  )
+  errs.value = {}
+  formError.value = ''
+  similar.value = null
+  showForm.value = true
 }
 
-async function loadCategories() {
-  try {
-    const res = await categoryService.list()
-    categories.value = res.data?.data || []
-  } catch {
-    // Abaikan
+function payload(confirm) {
+  const p = {
+    category_id: form.category_id,
+    title: form.title.trim(),
+    author: form.author.trim(),
+    publisher: form.publisher.trim() || null,
+    published_year: form.published_year === '' ? null : Number(form.published_year),
+    isbn: form.isbn.trim() || null,
+    shelf_location: form.shelf_location.trim() || null,
+    description: form.description.trim() || null,
+    print_status: form.print_status,
+    total_copies: Number(form.total_copies),
   }
+  if (confirm) p.confirm = true
+  return p
 }
 
-watch([debouncedSearch, selectedCategory, selectedPrintStatus], () => {
-  currentPage.value = 1
-  loadBooks()
-})
-
-function openCreateBook() {
-  editingBook.value = null
-  bookErrors.value = {}
-  bookErrorMsg.value = ''
-  bookForm.value = {
-    category_id: categories.value[0]?.id || '',
-    title: '',
-    author: '',
-    publisher: '',
-    published_year: '',
-    isbn: '',
-    shelf_location: '',
-    description: '',
-    print_status: 'in_print',
-    total_copies: 1,
-  }
-  showBookModal.value = true
-}
-
-function openEditBook(book) {
-  editingBook.value = book
-  bookErrors.value = {}
-  bookErrorMsg.value = ''
-  bookForm.value = {
-    category_id: book.category?.id || '',
-    title: book.title,
-    author: book.author,
-    publisher: book.publisher || '',
-    published_year: book.published_year || '',
-    isbn: book.isbn || '',
-    shelf_location: book.shelf_location || '',
-    description: book.description || '',
-    print_status: book.print_status || 'in_print',
-    total_copies: book.total_copies,
-  }
-  showBookModal.value = true
-}
-
-function buildBookPayload() {
-  return {
-    category_id: Number(bookForm.value.category_id),
-    title: bookForm.value.title.trim(),
-    author: bookForm.value.author.trim(),
-    publisher: bookForm.value.publisher.trim() || null,
-    published_year: bookForm.value.published_year ? Number(bookForm.value.published_year) : null,
-    isbn: bookForm.value.isbn.trim() || null,
-    shelf_location: bookForm.value.shelf_location.trim() || null,
-    description: bookForm.value.description.trim() || null,
-    print_status: bookForm.value.print_status,
-    total_copies: Number(bookForm.value.total_copies),
-  }
-}
-
-async function submitBook(forceConfirm = false) {
-  savingBook.value = true
-  bookErrors.value = {}
-  bookErrorMsg.value = ''
-  const payload = buildBookPayload()
-
-  try {
-    if (editingBook.value) {
-      await bookService.update(editingBook.value.id, payload)
-    } else {
-      await bookService.create(payload, forceConfirm)
-    }
-    ui.pushToast('success', 'Perubahan disimpan.')
-    showBookModal.value = false
-    similarBook.value = null
-    await Promise.all([loadBooks(), loadCategories()])
-  } catch (err) {
-    const resData = err.response?.data || {}
-    if (err.response?.status === 409 && resData.code === 'SIMILAR_BOOK') {
-      similarBook.value = resData.similar
-    } else {
-      bookErrorMsg.value = resData.message || 'Gagal menyimpan data buku.'
-      bookErrors.value = resData.errors || {}
-    }
-  } finally {
-    savingBook.value = false
-  }
-}
-
-async function addStockToSimilar() {
-  if (!similarBook.value) return
-  savingBook.value = true
-  try {
-    const addedCopies = Number(bookForm.value.total_copies) || 1
-    const existing = await bookService.get(similarBook.value.id)
-    const b = existing.data.data
-    await bookService.update(b.id, {
-      category_id: b.category.id,
-      title: b.title,
-      author: b.author,
-      publisher: b.publisher,
-      published_year: b.published_year,
-      isbn: b.isbn,
-      shelf_location: b.shelf_location,
-      description: b.description,
-      print_status: b.print_status,
-      total_copies: Number(b.total_copies) + addedCopies,
-    })
-    ui.pushToast('success', 'Perubahan disimpan.')
-    similarBook.value = null
-    showBookModal.value = false
-    await loadBooks()
-  } catch (err) {
-    ui.pushToast('danger', err.response?.data?.message || 'Gagal menambah stok.')
-  } finally {
-    savingBook.value = false
-  }
-}
-
-async function confirmDeleteBook() {
-  deletingBook.value = true
-  try {
-    await bookService.remove(bookToDelete.value.id)
-    ui.pushToast('success', 'Perubahan disimpan.')
-    bookToDelete.value = null
-    await Promise.all([loadBooks(), loadCategories()])
-  } catch (err) {
-    ui.pushToast(
-      'danger',
-      err.response?.data?.message || 'Buku tidak dapat dihapus karena masih digunakan.',
+function validate() {
+  const e = {}
+  const year = new Date().getFullYear()
+  if (!form.category_id) e.category_id = 'Jenis buku wajib dipilih.'
+  if (!form.title.trim()) e.title = 'Judul wajib diisi.'
+  if (!form.author.trim()) e.author = 'Penulis wajib diisi.'
+  if (
+    form.published_year !== '' &&
+    !(
+      Number.isInteger(Number(form.published_year)) &&
+      form.published_year >= 1000 &&
+      form.published_year <= year
     )
-    bookToDelete.value = null
+  )
+    e.published_year = 'Tahun terbit tidak valid.'
+  if (
+    !Number.isInteger(Number(form.total_copies)) ||
+    form.total_copies === '' ||
+    form.total_copies < 0 ||
+    form.total_copies > 9999
+  )
+    e.total_copies = 'Jumlah eksemplar harus berupa angka 0 sampai 9999.'
+  errs.value = e
+  return !hasErrors(e)
+}
+
+async function applyCover(book) {
+  if (!auth.isAdmin) return
+  if (coverFile.value) await bookService.uploadCover(book.id, coverFile.value)
+  else if (coverRemoved.value && book.cover_url) await bookService.removeCover(book.id)
+}
+
+async function save(confirm = false) {
+  if (!validate() || coverError.value) return
+  busy.value = true
+  formError.value = ''
+  const isEdit = !!editing.value
+  let saved
+  try {
+    saved = isEdit
+      ? await bookService.update(editing.value.id, payload())
+      : await bookService.create(payload(confirm))
+    similar.value = null
+  } catch (err) {
+    if (err.response?.status === 409 && err.response.data?.code === 'SIMILAR_BOOK') {
+      similar.value = { message: err.response.data.message, book: err.response.data.similar }
+    } else {
+      errs.value = fieldErrors(err)
+      if (!err.handled && !hasErrors(errs.value)) formError.value = errorText(err)
+    }
+    busy.value = false
+    return
+  }
+
+  try {
+    await applyCover(saved)
+  } catch (err) {
+    // Data buku sudah tersimpan. Form beralih ke mode ubah agar "Simpan" berikutnya
+    // tidak membuat buku yang sama dua kali.
+    editing.value = saved
+    coverError.value = fieldErrors(err).cover || (err.handled ? '' : errorText(err))
+    formError.value = 'Data buku tersimpan, tetapi sampul belum terunggah. Periksa gambar lalu simpan lagi.'
+    busy.value = false
+    await load()
+    return
+  }
+
+  ui.pushToast('success', isEdit ? 'Buku berhasil diperbarui.' : 'Buku berhasil ditambahkan.')
+  showForm.value = false
+  busy.value = false
+  await Promise.all([load(), loadCategories()])
+}
+
+async function addStock() {
+  busy.value = true
+  const s = similar.value.book
+  try {
+    await bookService.update(s.id, { total_copies: s.total_copies + Number(form.total_copies) })
+    ui.pushToast('success', 'Stok buku yang sudah ada ditambah.')
+    similar.value = null
+    showForm.value = false
+    await load()
+  } catch (err) {
+    similar.value = null
+    if (!err.handled) formError.value = errorText(err)
   } finally {
-    deletingBook.value = false
+    busy.value = false
   }
 }
 
-function startEditCategory(cat) {
-  editingCategory.value = cat.id
-  cat.editName = cat.name
+const delTarget = ref(null)
+async function doDelete() {
+  busy.value = true
+  try {
+    await bookService.remove(delTarget.value.id)
+    ui.pushToast('success', 'Buku dihapus.')
+    delTarget.value = null
+    await load()
+  } catch (err) {
+    if (!err.handled) ui.pushToast('error', errorText(err))
+    delTarget.value = null
+  } finally {
+    busy.value = false
+  }
 }
 
-async function addCategory() {
-  if (!newCategoryName.value.trim()) return
-  categoryLoading.value = true
+// kelola jenis (admin)
+const showCats = ref(false)
+const newCat = ref('')
+const catEditId = ref(null)
+const catEditName = ref('')
+const catError = ref('')
+const catDel = ref(null)
+function openCats() {
+  showCats.value = true
+  catError.value = ''
+}
+function startCatEdit(c) {
+  catEditId.value = c.id
+  catEditName.value = c.name
+}
+
+async function addCat() {
+  catError.value = ''
+  if (!newCat.value.trim()) return (catError.value = 'Nama jenis wajib diisi.')
+  busy.value = true
   try {
-    await categoryService.create({ name: newCategoryName.value.trim() })
-    newCategoryName.value = ''
-    ui.pushToast('success', 'Perubahan disimpan.')
+    await categoryService.create(newCat.value.trim())
+    newCat.value = ''
+    ui.pushToast('success', 'Jenis buku ditambahkan.')
     await loadCategories()
-  } catch (err) {
-    ui.pushToast('danger', err.response?.data?.message || 'Gagal menambah jenis buku.')
+  } catch (e) {
+    catError.value = fieldErrors(e).name || (e.handled ? '' : errorText(e))
   } finally {
-    categoryLoading.value = false
+    busy.value = false
   }
 }
-
-async function saveCategoryEdit(cat) {
-  if (!cat.editName?.trim()) return
-  categoryLoading.value = true
+async function saveCat(c) {
+  catError.value = ''
+  if (!catEditName.value.trim()) return (catError.value = 'Nama jenis wajib diisi.')
+  busy.value = true
   try {
-    await categoryService.update(cat.id, { name: cat.editName.trim() })
-    editingCategory.value = null
-    ui.pushToast('success', 'Perubahan disimpan.')
-    await Promise.all([loadCategories(), loadBooks()])
-  } catch (err) {
-    ui.pushToast('danger', err.response?.data?.message || 'Gagal mengubah jenis buku.')
+    await categoryService.update(c.id, catEditName.value.trim())
+    catEditId.value = null
+    ui.pushToast('success', 'Jenis buku diperbarui.')
+    await Promise.all([loadCategories(), load()])
+  } catch (e) {
+    catError.value = fieldErrors(e).name || (e.handled ? '' : errorText(e))
   } finally {
-    categoryLoading.value = false
+    busy.value = false
   }
 }
-
-async function removeCategory(cat) {
-  categoryLoading.value = true
+async function doDelCat() {
+  busy.value = true
+  catError.value = ''
   try {
-    await categoryService.remove(cat.id)
-    ui.pushToast('success', 'Perubahan disimpan.')
+    await categoryService.remove(catDel.value.id)
+    ui.pushToast('success', 'Jenis buku dihapus.')
     await loadCategories()
-  } catch (err) {
-    ui.pushToast(
-      'danger',
-      err.response?.data?.message || 'Data tidak dapat dihapus karena masih digunakan.',
-    )
+  } catch (e) {
+    catError.value = e.handled ? '' : errorText(e)
   } finally {
-    categoryLoading.value = false
+    catDel.value = null
+    busy.value = false
   }
 }
-
-onMounted(() => {
-  loadCategories()
-  loadBooks()
-})
 </script>
 
 <template>
   <div>
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-      <div>
-        <h1 class="h3 mb-1" style="color: var(--ow-primary)">Kelola Koleksi Buku</h1>
-        <p class="text-ow-muted mb-0">
-          Tambah judul baru, perbarui jumlah eksemplar, dan atur informasi rak.
-        </p>
-      </div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h1 class="ow-page-title mb-0">Buku</h1>
       <div class="d-flex gap-2">
-        <button
-          v-if="auth.isAdmin"
-          type="button"
-          class="btn btn-outline-secondary"
-          @click="showCategoryModal = true"
-        >
+        <button v-if="auth.isAdmin" class="btn btn-outline-primary" @click="openCats">
           Kelola jenis
         </button>
-        <button type="button" class="btn btn-ow-primary px-3" @click="openCreateBook">
-          + Tambah Buku
+        <button class="btn btn-primary" @click="openForm(null)">
+          <i class="bi bi-plus-lg"></i>Tambah Buku
         </button>
       </div>
     </div>
+    <SearchFilterBar v-model="search" placeholder="Cari judul atau penulis">
+      <select v-model="filters.category_id" class="form-select w-auto" aria-label="Jenis buku">
+        <option value="">Semua jenis</option>
+        <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+      </select>
+      <select
+        v-model="filters.print_status"
+        class="form-select w-auto"
+        aria-label="Status penerbitan"
+      >
+        <option value="">Semua penerbitan</option>
+        <option value="in_print">Masih diterbitkan</option>
+        <option value="out_of_print">Tidak diterbitkan lagi</option>
+      </select>
+    </SearchFilterBar>
 
-    <div class="ow-card p-3 mb-4">
-      <div class="row g-2">
-        <div class="col-12 col-md-5">
-          <input
-            v-model="searchInput"
-            type="search"
-            class="form-control form-control-sm"
-            placeholder="Cari judul atau penulis..."
-          />
-        </div>
-        <div class="col-6 col-md-4">
-          <select v-model="selectedCategory" class="form-select form-select-sm">
-            <option value="">Semua Jenis Buku</option>
-            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-        </div>
-        <div class="col-6 col-md-3">
-          <select v-model="selectedPrintStatus" class="form-select form-select-sm">
-            <option value="">Semua Status Terbit</option>
-            <option value="in_print">Masih diterbitkan</option>
-            <option value="out_of_print">Tidak diterbitkan lagi</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <LoadingSpinner v-if="loading" />
-    <AlertMessage v-else-if="error" :message="error" retryable @retry="loadBooks" />
-    <EmptyState v-else-if="books.length === 0" message="Belum ada data buku." />
-
-    <div v-else class="ow-card overflow-hidden">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 small">
-          <thead class="table-light">
-            <tr>
-              <th>Judul & Penulis</th>
-              <th>Jenis</th>
-              <th>Penerbit / Tahun</th>
-              <th>Status Terbit</th>
-              <th>Stok</th>
-              <th>Rak</th>
-              <th class="text-end">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="b in books" :key="b.id">
-              <td>
-                <div class="fw-bold">{{ b.title }}</div>
-                <div class="text-ow-muted">{{ b.author }}</div>
-              </td>
-              <td>{{ b.category?.name }}</td>
-              <td>
-                {{ b.publisher || '-' }}
-                <span v-if="b.published_year">({{ b.published_year }})</span>
-              </td>
-              <td><StatusBadge type="print" :value="b.print_status" /></td>
-              <td class="fw-medium">{{ b.available_copies }} / {{ b.total_copies }}</td>
-              <td>{{ b.shelf_location || '-' }}</td>
-              <td class="text-end text-nowrap">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-secondary me-1"
-                  @click="openEditBook(b)"
-                >
-                  Ubah
-                </button>
-                <button
-                  v-if="auth.isAdmin"
-                  type="button"
-                  class="btn btn-sm btn-outline-danger"
-                  @click="bookToDelete = b"
-                >
-                  Hapus
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="p-3 border-top border-ow">
-        <PaginationBar
-          :meta="meta"
-          @change="
-            (p) => {
-              currentPage = p
-              loadBooks()
-            }
-          "
-        />
-      </div>
-    </div>
+    <DataTable
+      :columns="columns"
+      :rows="items"
+      :loading="loading"
+      :error="error"
+      has-actions
+      empty-text="Buku tidak ditemukan."
+      @retry="load"
+    >
+      <template #cell-title="{ row }">
+        <span class="d-inline-flex align-items-center gap-2">
+          <span style="width: 28px; flex: none">
+            <BookCover :title="row.title" :category-id="row.category?.id" :src="row.cover_url" />
+          </span>
+          <span>{{ row.title }}</span>
+        </span>
+      </template>
+      <template #cell-category="{ row }">{{ row.category?.name }}</template>
+      <template #cell-publisher="{ row }">{{ row.publisher || '-' }}</template>
+      <template #cell-published_year="{ row }">{{ row.published_year || '-' }}</template>
+      <template #cell-print_status="{ row }"
+        ><StatusBadge type="print" :value="row.print_status"
+      /></template>
+      <template #cell-stock="{ row }">{{ row.available_copies }} / {{ row.total_copies }}</template>
+      <template #cell-shelf_location="{ row }">{{ row.shelf_location || '-' }}</template>
+      <template #actions="{ row }">
+        <button class="btn btn-sm btn-outline-primary" @click="openForm(row)">Ubah</button>
+        <button v-if="auth.isAdmin" class="btn btn-sm btn-outline-danger" @click="delTarget = row">
+          Hapus
+        </button>
+      </template>
+    </DataTable>
+    <PaginationBar :meta="meta" @change="page = $event" />
 
     <FormModal
-      :show="showBookModal"
-      :title="editingBook ? 'Ubah Data Buku' : 'Tambah Buku Baru'"
-      size="modal-lg"
-      :loading="savingBook"
-      @submit="submitBook(false)"
-      @close="showBookModal = false"
+      :show="showForm"
+      :title="editing ? 'Ubah Buku' : 'Tambah Buku'"
+      size="lg"
+      :busy="busy"
+      :error="formError"
+      @submit="save()"
+      @cancel="showForm = false"
     >
-      <div v-if="bookErrorMsg" class="alert alert-danger py-2 small">{{ bookErrorMsg }}</div>
-
       <div class="row g-3">
-        <div class="col-12 col-md-6">
-          <label class="form-label">Jenis Buku *</label>
-          <select v-model="bookForm.category_id" class="form-select" required>
+        <div v-if="auth.isAdmin" class="col-12">
+          <CoverField
+            v-model:file="coverFile"
+            v-model:removed="coverRemoved"
+            v-model:error="coverError"
+            :current-url="editing?.cover_url ?? null"
+            :title="form.title"
+            :author="form.author"
+            :category-id="form.category_id || null"
+          />
+        </div>
+        <div class="col-md-6">
+          <label for="bcat" class="form-label">Jenis</label>
+          <select
+            id="bcat"
+            v-model="form.category_id"
+            class="form-select"
+            :class="{ 'is-invalid': errs.category_id }"
+          >
+            <option value="">Pilih jenis</option>
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
+          <div class="invalid-feedback">{{ errs.category_id }}</div>
         </div>
-        <div class="col-12 col-md-6">
-          <label class="form-label">Status Penerbitan *</label>
-          <select v-model="bookForm.print_status" class="form-select" required>
+        <div class="col-md-6">
+          <label for="bprint" class="form-label">Status penerbitan</label>
+          <select
+            id="bprint"
+            v-model="form.print_status"
+            class="form-select"
+            :class="{ 'is-invalid': errs.print_status }"
+          >
             <option value="in_print">Masih diterbitkan</option>
             <option value="out_of_print">Tidak diterbitkan lagi</option>
           </select>
+          <div class="invalid-feedback">{{ errs.print_status }}</div>
         </div>
-        <div class="col-12">
-          <label class="form-label">Judul Buku *</label>
-          <input v-model="bookForm.title" type="text" class="form-control" required />
-        </div>
-        <div class="col-12 col-md-6">
-          <label class="form-label">Penulis *</label>
-          <input v-model="bookForm.author" type="text" class="form-control" required />
-        </div>
-        <div class="col-12 col-md-6">
-          <label class="form-label">Jumlah Eksemplar *</label>
+        <div class="col-md-6">
+          <label for="btitle" class="form-label">Judul</label>
           <input
-            v-model.number="bookForm.total_copies"
+            id="btitle"
+            v-model="form.title"
+            class="form-control"
+            :class="{ 'is-invalid': errs.title }"
+          />
+          <div class="invalid-feedback">{{ errs.title }}</div>
+        </div>
+        <div class="col-md-6">
+          <label for="bauthor" class="form-label">Penulis</label>
+          <input
+            id="bauthor"
+            v-model="form.author"
+            class="form-control"
+            :class="{ 'is-invalid': errs.author }"
+          />
+          <div class="invalid-feedback">{{ errs.author }}</div>
+        </div>
+        <div class="col-md-6">
+          <label for="bpub" class="form-label"
+            >Penerbit <span class="text-muted">(opsional)</span></label
+          >
+          <input
+            id="bpub"
+            v-model="form.publisher"
+            class="form-control"
+            :class="{ 'is-invalid': errs.publisher }"
+          />
+          <div class="invalid-feedback">{{ errs.publisher }}</div>
+        </div>
+        <div class="col-md-3 col-6">
+          <label for="byear" class="form-label">Tahun terbit</label>
+          <input
+            id="byear"
+            v-model="form.published_year"
+            type="number"
+            class="form-control"
+            :class="{ 'is-invalid': errs.published_year }"
+          />
+          <div class="invalid-feedback">{{ errs.published_year }}</div>
+        </div>
+        <div class="col-md-3 col-6">
+          <label for="bcopies" class="form-label">Jumlah eksemplar</label>
+          <input
+            id="bcopies"
+            v-model="form.total_copies"
             type="number"
             min="0"
-            max="9999"
             class="form-control"
-            required
+            :class="{ 'is-invalid': errs.total_copies }"
           />
+          <div class="invalid-feedback">{{ errs.total_copies }}</div>
         </div>
-        <div class="col-12 col-md-6">
-          <label class="form-label">Penerbit</label>
-          <input v-model="bookForm.publisher" type="text" class="form-control" />
-        </div>
-        <div class="col-6 col-md-3">
-          <label class="form-label">Tahun Terbit</label>
+        <div class="col-md-6">
+          <label for="bisbn" class="form-label"
+            >ISBN <span class="text-muted">(opsional)</span></label
+          >
           <input
-            v-model="bookForm.published_year"
-            type="number"
-            min="1000"
-            max="2100"
+            id="bisbn"
+            v-model="form.isbn"
             class="form-control"
+            :class="{ 'is-invalid': errs.isbn }"
           />
+          <div class="invalid-feedback">{{ errs.isbn }}</div>
         </div>
-        <div class="col-6 col-md-3">
-          <label class="form-label">Lokasi Rak</label>
+        <div class="col-md-6">
+          <label for="bshelf" class="form-label"
+            >Lokasi rak <span class="text-muted">(opsional)</span></label
+          >
           <input
-            v-model="bookForm.shelf_location"
-            type="text"
+            id="bshelf"
+            v-model="form.shelf_location"
             class="form-control"
-            placeholder="Rak A-3"
+            :class="{ 'is-invalid': errs.shelf_location }"
           />
+          <div class="invalid-feedback">{{ errs.shelf_location }}</div>
         </div>
         <div class="col-12">
-          <label class="form-label">ISBN</label>
-          <input
-            v-model="bookForm.isbn"
-            type="text"
-            class="form-control"
-            :class="{ 'is-invalid': bookErrors.isbn }"
-          />
-          <div v-if="bookErrors.isbn" class="invalid-feedback">{{ bookErrors.isbn }}</div>
-        </div>
-        <div class="col-12">
-          <label class="form-label">Deskripsi</label>
-          <textarea v-model="bookForm.description" class="form-control" rows="2"></textarea>
+          <label for="bdesc" class="form-label"
+            >Deskripsi <span class="text-muted">(opsional)</span></label
+          >
+          <textarea id="bdesc" v-model="form.description" rows="3" class="form-control"></textarea>
         </div>
       </div>
     </FormModal>
 
-    <div
-      v-if="similarBook"
-      class="modal fade show d-block"
-      tabindex="-1"
-      style="background-color: rgba(0, 0, 0, 0.6); z-index: 1060"
-    >
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 12px">
-          <div class="modal-header border-ow">
-            <h5 class="modal-title">Buku Serupa Ditemukan</h5>
-            <button type="button" class="btn-close" @click="similarBook = null"></button>
-          </div>
-          <div class="modal-body">
-            <p class="small">
-              Buku dengan judul, penulis, penerbit, dan tahun terbit yang sama sudah terdaftar:
-            </p>
-            <div
-              class="p-3 rounded small mb-3"
-              style="background-color: var(--ow-bg); border: 1px solid var(--ow-border)"
-            >
-              <div class="fw-bold">{{ similarBook.title }}</div>
-              <div>Penulis: {{ similarBook.author }}</div>
-              <div>
-                Stok saat ini: {{ similarBook.available_copies }} tersedia /
-                {{ similarBook.total_copies }} total
+    <!-- Dialog buku ganda (SIMILAR_BOOK) -->
+    <div v-if="similar">
+      <div class="modal-backdrop fade show" style="z-index: 1060"></div>
+      <div class="modal fade show d-block" style="z-index: 1070" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Buku ini sudah ada</h5></div>
+            <div class="modal-body">
+              <p>{{ similar.message }}</p>
+              <div class="ow-card small">
+                <strong>{{ similar.book.title }}</strong> — {{ similar.book.author }}<br />
+                {{ similar.book.publisher }} · {{ similar.book.published_year }}<br />
+                Stok {{ similar.book.available_copies }} / {{ similar.book.total_copies }}
               </div>
             </div>
-            <p class="small text-ow-muted mb-0">
-              Pilih apakah ingin menambahkan stok pada buku yang sudah ada atau tetap membuat baris
-              judul baru.
-            </p>
-          </div>
-          <div class="modal-footer border-ow">
-            <button type="button" class="btn btn-outline-secondary" @click="similarBook = null">
-              Batal
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline-primary"
-              :disabled="savingBook"
-              @click="submitBook(true)"
-            >
-              Tetap buat baru
-            </button>
-            <button
-              type="button"
-              class="btn btn-ow-primary"
-              :disabled="savingBook"
-              @click="addStockToSimilar"
-            >
-              Tambah stok (+{{ bookForm.total_copies }})
-            </button>
+            <div class="modal-footer flex-wrap">
+              <button class="btn btn-outline-secondary" :disabled="busy" @click="similar = null">
+                Batal
+              </button>
+              <button class="btn btn-outline-primary" :disabled="busy" @click="addStock">
+                Tambah stok
+              </button>
+              <button class="btn btn-primary" :disabled="busy" @click="save(true)">
+                Tetap buat baru
+              </button>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
     <ConfirmModal
-      :show="Boolean(bookToDelete)"
-      title="Hapus Buku"
-      :message="`Yakin ingin menghapus buku '${bookToDelete?.title}'?`"
+      :show="!!delTarget"
+      title="Hapus buku"
       confirm-text="Hapus"
       danger
-      :loading="deletingBook"
-      @confirm="confirmDeleteBook"
-      @cancel="bookToDelete = null"
+      :busy="busy"
+      :message="`Hapus buku “${delTarget?.title}”?`"
+      @confirm="doDelete"
+      @cancel="delTarget = null"
     />
 
-    <div
-      v-if="showCategoryModal"
-      class="modal fade show d-block"
-      tabindex="-1"
-      style="background-color: rgba(0, 0, 0, 0.5)"
-    >
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 12px">
-          <div class="modal-header border-ow">
-            <h5 class="modal-title">Kelola Jenis Buku</h5>
-            <button type="button" class="btn-close" @click="showCategoryModal = false"></button>
-          </div>
-          <div class="modal-body">
-            <form class="d-flex gap-2 mb-3" @submit.prevent="addCategory">
-              <input
-                v-model="newCategoryName"
-                type="text"
-                class="form-control form-control-sm"
-                placeholder="Nama jenis baru..."
-                required
-              />
+    <!-- Kelola jenis -->
+    <div v-if="showCats">
+      <div class="modal-backdrop fade show"></div>
+      <div class="modal fade show d-block" role="dialog" aria-modal="true" style="overflow-y: auto">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Kelola jenis buku</h5>
               <button
-                type="submit"
-                class="btn btn-ow-primary btn-sm text-nowrap"
-                :disabled="categoryLoading"
-              >
-                Tambah
-              </button>
-            </form>
-
-            <ul class="list-group list-group-flush small">
-              <li
-                v-for="cat in categories"
-                :key="cat.id"
-                class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2"
-              >
-                <template v-if="editingCategory === cat.id">
-                  <input v-model="cat.editName" type="text" class="form-control form-control-sm" />
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-success"
-                    @click="saveCategoryEdit(cat)"
-                  >
-                    Simpan
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-secondary"
-                    @click="editingCategory = null"
-                  >
-                    Batal
-                  </button>
-                </template>
-                <template v-else>
-                  <span>
-                    <strong>{{ cat.name }}</strong>
-                    <span class="text-ow-muted ms-1">({{ cat.books_count }} buku)</span>
-                  </span>
-                  <div class="text-nowrap">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-secondary me-1"
-                      @click="startEditCategory(cat)"
+                type="button"
+                class="btn-close"
+                aria-label="Tutup"
+                @click="showCats = false"
+              ></button>
+            </div>
+            <div class="modal-body">
+              <div v-if="catError" class="alert alert-danger" role="alert">{{ catError }}</div>
+              <ul class="list-unstyled">
+                <li
+                  v-for="c in categories"
+                  :key="c.id"
+                  class="d-flex align-items-center gap-2 border-bottom py-2"
+                >
+                  <template v-if="catEditId === c.id">
+                    <input v-model="catEditName" class="form-control" aria-label="Nama jenis" />
+                    <button class="btn btn-sm btn-primary" :disabled="busy" @click="saveCat(c)">
+                      Simpan
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" @click="catEditId = null">
+                      Batal
+                    </button>
+                  </template>
+                  <template v-else>
+                    <span class="flex-grow-1"
+                      >{{ c.name }}
+                      <span class="text-muted small">({{ c.books_count }} buku)</span></span
                     >
+                    <button class="btn btn-sm btn-outline-primary" @click="startCatEdit(c)">
                       Ubah
                     </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-danger"
-                      :disabled="cat.books_count > 0"
-                      @click="removeCategory(cat)"
-                    >
-                      Hapus
-                    </button>
-                  </div>
-                </template>
-              </li>
-            </ul>
-          </div>
-          <div class="modal-footer border-ow">
-            <button
-              type="button"
-              class="btn btn-outline-secondary"
-              @click="showCategoryModal = false"
-            >
-              Batal
-            </button>
+                    <button class="btn btn-sm btn-outline-danger" @click="catDel = c">Hapus</button>
+                  </template>
+                </li>
+              </ul>
+              <form class="d-flex gap-2" @submit.prevent="addCat">
+                <input
+                  v-model="newCat"
+                  class="form-control"
+                  placeholder="Nama jenis baru"
+                  aria-label="Nama jenis baru"
+                />
+                <button class="btn btn-primary" :disabled="busy">Tambah</button>
+              </form>
+            </div>
           </div>
         </div>
       </div>
     </div>
+    <ConfirmModal
+      :show="!!catDel"
+      title="Hapus jenis buku"
+      confirm-text="Hapus"
+      danger
+      :busy="busy"
+      :message="`Hapus jenis “${catDel?.name}”?`"
+      @confirm="doDelCat"
+      @cancel="catDel = null"
+    />
   </div>
 </template>

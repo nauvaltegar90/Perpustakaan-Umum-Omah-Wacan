@@ -1,17 +1,8 @@
-<script setup>
-import { useAuthStore } from '@/stores/auth'
-const auth = useAuthStore()
-</script>
-
 <template>
-  <div class="text-center py-5">
-    <h1 class="h3 mb-3">404</h1>
-    <p class="text-ow-muted mb-4">Halaman tidak ditemukan.</p>
-    <router-link
-      :to="auth.isMember ? '/member/catalog' : auth.isStaff ? '/panel/dashboard' : '/'"
-      class="btn btn-ow-primary px-4"
-    >
-      Kembali ke Beranda
-    </router-link>
+  <div class="container text-center py-5">
+    <i class="bi bi-question-circle fs-1 text-muted"></i>
+    <h1 class="ow-page-title mt-2">Halaman tidak ditemukan</h1>
+    <p class="text-muted">Alamat yang Anda buka tidak ada atau datanya sudah dihapus.</p>
+    <router-link to="/" class="btn btn-primary">Ke beranda</router-link>
   </div>
 </template>

@@ -1,143 +1,160 @@
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
+/*
+ * Sampul buku. Bila ada foto sampul (src), foto itu yang tampil; bila tidak ada
+ * atau gagal dimuat, tampil sampul kain yang disusun dari tipografi.
+ * Warna kain mengikuti jenis buku, jadi rak yang sejenis terlihat serumpun.
+ */
 const props = defineProps({
-  book: { type: Object, required: true },
-  large: { type: Boolean, default: false },
+  title: { type: String, default: '' },
+  author: { type: String, default: '' },
+  categoryId: { type: [Number, String], default: null },
+  src: { type: String, default: null },
+  size: { type: String, default: 'md' },
 })
 
-const THEMES = [
-  {
-    bg: 'linear-gradient(135deg, #1F5C4A 0%, #143D31 100%)',
-    accent: '#C9A227',
-    icon: 'bi-book-half',
-    pattern: 'radial-gradient(circle at 85% 20%, rgba(201, 162, 39, 0.24) 0%, transparent 55%)',
-  },
-  {
-    bg: 'linear-gradient(135deg, #275D98 0%, #1B416B 100%)',
-    accent: '#8ECAE6',
-    icon: 'bi-mortarboard-fill',
-    pattern: 'radial-gradient(circle at 85% 20%, rgba(142, 202, 230, 0.24) 0%, transparent 55%)',
-  },
-  {
-    bg: 'linear-gradient(135deg, #7C4D25 0%, #523217 100%)',
-    accent: '#F3D58D',
-    icon: 'bi-journal-bookmark-fill',
-    pattern: 'radial-gradient(circle at 85% 20%, rgba(243, 213, 141, 0.24) 0%, transparent 55%)',
-  },
-  {
-    bg: 'linear-gradient(135deg, #3D405B 0%, #26283A 100%)',
-    accent: '#E07A5F',
-    icon: 'bi-bank2',
-    pattern: 'radial-gradient(circle at 85% 20%, rgba(224, 122, 95, 0.24) 0%, transparent 55%)',
-  },
-]
+const failed = ref(false)
+watch(
+  () => props.src,
+  () => (failed.value = false),
+)
+const showImage = computed(() => !!props.src && !failed.value)
 
-const theme = computed(() => {
-  const catId = Number(props.book?.category?.id || props.book?.category_id || 1)
-  return THEMES[(catId - 1) % THEMES.length]
+// soga, hijau daun tua, tarum, manggis, zaitun
+const cloths = ['#8a5a2b', '#36553f', '#23346a', '#6b2f3f', '#5a5530']
+
+const cloth = computed(() => {
+  const id = Number(props.categoryId)
+  if (id > 0) return cloths[(id - 1) % cloths.length]
+  let h = 0
+  for (const c of props.title) h = (h * 31 + c.charCodeAt(0)) % 997
+  return cloths[h % cloths.length]
 })
 
-const initials = computed(() => {
-  const title = (props.book?.title || 'OW').trim()
-  const words = title.split(/\s+/).filter(Boolean)
-  if (words.length >= 2) {
-    return words
-      .slice(0, 2)
-      .map((w) => w.charAt(0))
-      .join('')
-      .toUpperCase()
-  }
-  return title.slice(0, 2).toUpperCase()
+// Judul pendek boleh besar; judul panjang mengecil. Kata terpanjang harus muat
+// satu baris (ruang teks ±62cqw, satu huruf Literata tebal ±0,68em) agar tidak terpotong.
+const titleSize = computed(() => {
+  const n = props.title.length
+  const byLength = n <= 12 ? 16 : n <= 22 ? 14 : n <= 34 ? 12.5 : 11
+  const longest = Math.max(...props.title.split(/\s+/).map((w) => w.length), 1)
+  const byWord = 62 / (longest * 0.68)
+  return `${Math.min(byLength, byWord).toFixed(2)}cqw`
 })
 </script>
 
 <template>
   <div
-    class="d-flex justify-content-center align-items-center py-3 px-2 rounded"
-    style="background-color: #f4efe4"
+    class="ow-cover"
+    :class="[`ow-cover--${size}`, { 'has-image': showImage }]"
+    :style="{ '--cloth': cloth, '--title-size': titleSize }"
+    aria-hidden="true"
   >
-    <div
-      class="position-relative d-flex flex-column justify-content-between text-white overflow-hidden"
-      :style="{
-        background: theme.bg,
-        width: large ? '190px' : '124px',
-        height: large ? '265px' : '170px',
-        borderRadius: '3px 8px 8px 3px',
-        boxShadow:
-          'inset 10px 0 14px rgba(0, 0, 0, 0.34), inset -3px 0 0 rgba(255, 255, 255, 0.25), 4px 6px 14px rgba(0, 0, 0, 0.18)',
-        borderRight: '4px solid #EFECE2',
-      }"
-    >
-      <div
-        class="position-absolute top-0 start-0 w-100 h-100"
-        :style="{ background: theme.pattern }"
-      ></div>
-      <div
-        class="position-absolute top-0 bottom-0"
-        style="left: 11px; width: 1px; background-color: rgba(255, 255, 255, 0.2)"
-      ></div>
-
-      <div
-        class="position-relative z-1 pt-2 px-3 d-flex justify-content-between align-items-center"
-      >
-        <i
-          :class="`bi ${theme.icon}`"
-          :style="{ color: theme.accent, fontSize: large ? '1.1rem' : '0.85rem' }"
-        ></i>
-        <span
-          class="text-uppercase fw-semibold"
-          :style="{
-            color: theme.accent,
-            fontSize: large ? '0.65rem' : '0.52rem',
-            letterSpacing: '0.8px',
-          }"
-        >
-          Omah Wacan
-        </span>
-      </div>
-
-      <div class="position-relative z-1 px-3 text-center my-auto">
-        <div
-          class="mx-auto mb-1 d-flex align-items-center justify-content-center rounded-circle"
-          :style="{
-            width: large ? '68px' : '44px',
-            height: large ? '68px' : '44px',
-            border: `1.5px solid ${theme.accent}`,
-            backgroundColor: 'rgba(255, 255, 255, 0.08)',
-            fontSize: large ? '1.5rem' : '1rem',
-            fontFamily: 'Georgia, serif',
-            letterSpacing: '1px',
-          }"
-        >
-          {{ initials }}
-        </div>
-        <div
-          class="fw-semibold lh-sm"
-          :style="{
-            fontSize: large ? '0.85rem' : '0.64rem',
-            fontFamily: 'Georgia, serif',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }"
-        >
-          {{ book.title }}
-        </div>
-      </div>
-
-      <div
-        class="position-relative z-1 px-2 py-1 text-center text-truncate"
-        :style="{
-          backgroundColor: 'rgba(0, 0, 0, 0.22)',
-          borderTop: `2px solid ${theme.accent}`,
-          fontSize: large ? '0.7rem' : '0.55rem',
-          opacity: 0.9,
-        }"
-      >
-        {{ book.author }}
-      </div>
+    <img
+      v-if="showImage"
+      :src="src"
+      alt=""
+      class="ow-cover__img"
+      loading="lazy"
+      decoding="async"
+      @error="failed = true"
+    />
+    <div v-else class="ow-cover__frame">
+      <span class="ow-cover__title">{{ title }}</span>
+      <span v-if="author" class="ow-cover__author">{{ author }}</span>
     </div>
   </div>
 </template>
+
+<style scoped>
+.ow-cover {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  background-color: var(--cloth);
+  color: #f1e9da;
+  border-radius: 2px 4px 4px 2px;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.18),
+    0 1px 2px rgba(30, 36, 34, 0.18),
+    0 6px 14px -8px rgba(30, 36, 34, 0.45);
+}
+.ow-cover__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Foto sampul tidak diberi anyaman kain; engsel punggung tetap, dibuat lebih tipis. */
+.ow-cover.has-image::after {
+  display: none;
+}
+.ow-cover.has-image::before {
+  z-index: 1;
+  width: 4%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.06));
+}
+/* Engsel punggung buku. */
+.ow-cover::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7%;
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+/* Anyaman kain, sangat halus. */
+.ow-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px);
+}
+.ow-cover__frame {
+  position: absolute;
+  inset: 6% 6% 6% 12%;
+  border: 1px solid rgba(241, 233, 218, 0.42);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8cqw 6cqw 6cqw;
+  z-index: 1;
+}
+.ow-cover__title {
+  font-family: var(--ow-font-display);
+  font-size: var(--title-size);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+.ow-cover__author {
+  font-family: var(--ow-font-ui);
+  font-size: 6.5cqw;
+  font-weight: 500;
+  line-height: 1.25;
+  opacity: 0.82;
+}
+/* Gambar mini (misalnya di tabel): teks terlalu kecil untuk dibaca, cukup warna kainnya. */
+@container (max-width: 60px) {
+  .ow-cover__frame {
+    display: none;
+  }
+}
+@container (max-width: 130px) {
+  .ow-cover__author {
+    display: none;
+  }
+  .ow-cover__frame {
+    padding: 8cqw 6cqw;
+  }
+}
+</style>

@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('/books', [BookController::class, 'index']);
 Route::get('/books/{book}', [BookController::class, 'show']);
+Route::get('/books/{book}/cover', [BookController::class, 'cover']);
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/library-info', [LibraryInfoController::class, 'show']);
 
@@ -72,6 +73,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // 5. Admin
     Route::middleware('role:admin')->group(function () {
         Route::delete('/books/{book}', [BookController::class, 'destroy']);
+        Route::post('/books/{book}/cover', [BookController::class, 'storeCover']);
+        Route::delete('/books/{book}/cover', [BookController::class, 'destroyCover']);
 
         Route::post('/categories', [CategoryController::class, 'store']);
         Route::put('/categories/{category}', [CategoryController::class, 'update']);
