@@ -28,7 +28,12 @@ class UserSeeder extends Seeder
             $user->save();
 
             if ($memberNumber !== null) {
-                $user->member()->create(['member_number' => $memberNumber, 'status' => 'active']);
+                $user->member()->create([
+                    'member_number' => $memberNumber,
+                    'status' => 'active',
+                    'identity_type' => 'ktp',
+                    'identity_verified_at' => now(),
+                ]);
             }
         }
     }

@@ -17,7 +17,12 @@ class BookController extends Controller
 {
     public function __construct(private BookService $books) {}
 
-    /** Publik. Filter: search, category_id, available, print_status (Bagian 10.6). */
+    /**
+     * Publik. Filter: search, category_id, available, print_status (Bagian 10.6).
+     * Urutan bawaan menurut judul; sort=newest menaruh buku yang terakhir dimasukkan
+     * paling atas (dipakai beranda). Diurutkan menurut id karena beberapa buku bisa
+     * punya created_at yang sama.
+     */
     public function index(Request $request)
     {
         $term = '%'.$request->query('search').'%';
@@ -30,7 +35,11 @@ class BookController extends Controller
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
             ->when($request->boolean('available'), fn ($q) => $q->available())
             ->when($request->filled('print_status'), fn ($q) => $q->where('print_status', $request->query('print_status')))
-            ->orderBy('title')
+            ->when(
+                $request->query('sort') === 'newest',
+                fn ($q) => $q->orderByDesc('id'),
+                fn ($q) => $q->orderBy('title'),
+            )
             ->paginate($this->perPage($request, 12));
 
         return BookResource::collection($books);

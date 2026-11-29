@@ -8,7 +8,14 @@ const routes = [
     path: '/',
     component: () => import('@/layouts/PublicLayout.vue'),
     children: [
-      { path: '', name: 'catalog', component: () => import('@/views/CatalogView.vue') },
+      { path: '', name: 'home', component: () => import('@/views/HomeView.vue') },
+      { path: 'catalog', name: 'catalog', component: () => import('@/views/CatalogView.vue') },
+      {
+        path: 'daftar',
+        name: 'register',
+        component: () => import('@/views/RegisterView.vue'),
+        meta: { guestOnly: true },
+      },
       {
         path: 'books/:id',
         name: 'book-detail',
@@ -33,7 +40,11 @@ const routes = [
     component: () => import('@/layouts/MemberLayout.vue'),
     meta: { requiresAuth: true, roles: ['member'] },
     children: [
-      { path: '', redirect: { name: 'member-catalog' } },
+      {
+        path: '',
+        name: 'member-home',
+        component: () => import('@/views/member/MemberHomeView.vue'),
+      },
       {
         path: 'catalog',
         name: 'member-catalog',
@@ -48,6 +59,15 @@ const routes = [
         path: 'loans',
         name: 'member-loans',
         component: () => import('@/views/member/MyLoansView.vue'),
+        meta: { group: 'active' },
+        // Tautan lama ?group=history diarahkan ke halaman Riwayat yang baru.
+        beforeEnter: (to) => (to.query.group === 'history' ? { name: 'member-history' } : true),
+      },
+      {
+        path: 'history',
+        name: 'member-history',
+        component: () => import('@/views/member/MyLoansView.vue'),
+        meta: { group: 'history' },
       },
       {
         path: 'fines',
@@ -112,6 +132,10 @@ const routes = [
     ],
   },
   { path: '/403', name: 'forbidden', component: () => import('@/views/ForbiddenView.vue') },
+  // Contoh komponen bersama; hanya ada saat `npm run dev`, tidak ikut build produksi.
+  ...(import.meta.env.DEV
+    ? [{ path: '/dev/komponen', component: () => import('@/views/dev/ComponentsPreview.vue') }]
+    : []),
   {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
@@ -126,7 +150,7 @@ const router = createRouter({
 })
 
 export function homeFor(role) {
-  return role === 'member' ? '/member/catalog' : '/panel/dashboard'
+  return role === 'member' ? '/member' : '/panel/dashboard'
 }
 
 router.beforeEach(async (to) => {

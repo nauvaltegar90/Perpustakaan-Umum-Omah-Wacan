@@ -85,21 +85,50 @@ onMounted(async () => {
 <template>
   <div>
     <section class="ow-intro">
-      <h1 class="ow-intro__title">Mau baca apa hari ini?</h1>
-      <p class="ow-intro__lede">
-        Pesan dari rumah, lalu ambil bukunya di meja petugas pada jam buka.
-      </p>
-      <label for="catalog-search" class="visually-hidden">Cari judul atau penulis</label>
-      <div class="ow-search">
-        <i class="bi bi-search" aria-hidden="true"></i>
-        <input
-          id="catalog-search"
-          v-model="search"
-          type="search"
-          class="ow-search__input"
-          placeholder="Cari judul atau nama penulis"
-          autocomplete="off"
-        />
+      <div class="ow-intro__head">
+        <h1 class="ow-intro__title">Mau baca apa hari ini?</h1>
+        <p class="ow-intro__lede">
+          Pesan dari rumah, lalu ambil bukunya di meja petugas pada jam buka.
+        </p>
+      </div>
+
+      <form class="ow-search" role="search" @submit.prevent="filters.search = search.trim()">
+        <label for="catalog-search" class="visually-hidden">Cari judul atau penulis</label>
+        <div class="ow-search__field">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input
+            id="catalog-search"
+            v-model="search"
+            type="search"
+            class="ow-search__input"
+            placeholder="Cari judul atau nama penulis"
+            autocomplete="off"
+          />
+        </div>
+        <button type="submit" class="btn btn-primary ow-search__btn">Cari</button>
+      </form>
+
+      <div class="ow-pills" role="group" aria-label="Saring menurut jenis buku">
+        <button
+          type="button"
+          class="ow-pill"
+          :class="{ active: filters.category_id === '' }"
+          :aria-pressed="filters.category_id === ''"
+          @click="filters.category_id = ''"
+        >
+          Semua jenis <span class="ow-pill__count">{{ totalBooks || '' }}</span>
+        </button>
+        <button
+          v-for="c in categories"
+          :key="c.id"
+          type="button"
+          class="ow-pill"
+          :class="{ active: filters.category_id === c.id }"
+          :aria-pressed="filters.category_id === c.id"
+          @click="filters.category_id = c.id"
+        >
+          {{ shortName(c.name) }} <span class="ow-pill__count">{{ c.books_count }}</span>
+        </button>
       </div>
     </section>
 
@@ -107,30 +136,9 @@ onMounted(async () => {
       <QuotaBadge :active="quota.active" :max="quota.max" />
     </div>
 
-    <div class="ow-tabs" role="group" aria-label="Saring menurut jenis buku">
-      <button
-        type="button"
-        class="ow-chip"
-        :class="{ active: filters.category_id === '' }"
-        :aria-pressed="filters.category_id === ''"
-        @click="filters.category_id = ''"
-      >
-        Semua <span class="ow-chip__count">{{ totalBooks || '' }}</span>
-      </button>
-      <button
-        v-for="c in categories"
-        :key="c.id"
-        type="button"
-        class="ow-chip"
-        :class="{ active: filters.category_id === c.id }"
-        :aria-pressed="filters.category_id === c.id"
-        @click="filters.category_id = c.id"
-      >
-        {{ shortName(c.name) }} <span class="ow-chip__count">{{ c.books_count }}</span>
-      </button>
-    </div>
-
-    <p v-if="!error && items.length" class="ow-count" aria-live="polite">{{ resultLabel }}</p>
+    <p v-if="!error && items.length" class="ow-count" aria-live="polite">
+      <strong>{{ resultLabel }}</strong> ditemukan
+    </p>
 
     <LoadingSpinner v-if="loading && !items.length" />
     <AlertMessage v-else-if="error" :message="error" retry @retry="load" />
@@ -177,25 +185,44 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* ---------- Bingkai pencarian ---------- */
 .ow-intro {
-  max-width: 40rem;
-  margin-bottom: 2.25rem;
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-line);
+  border-radius: 14px;
+  padding: 2rem 2rem 1.75rem;
+  margin-bottom: 1.75rem;
+}
+.ow-intro__head {
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--ow-line);
 }
 .ow-intro__title {
-  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
-  line-height: 1.05;
+  font-size: clamp(1.875rem, 1.4rem + 1.8vw, 2.75rem);
+  line-height: 1.08;
   letter-spacing: -0.025em;
   font-weight: 600;
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.6rem;
 }
 .ow-intro__lede {
   color: var(--ow-ink-soft);
   font-size: 1.05rem;
-  margin: 0 0 1.5rem;
-  max-width: 34rem;
+  margin: 0;
+  max-width: 38rem;
 }
 .ow-search {
+  display: flex;
+  gap: 0.75rem;
+}
+.ow-search__field {
   position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.ow-search__btn {
+  min-height: 54px;
+  padding-inline: 1.75rem;
 }
 .ow-search .bi {
   position: absolute;
@@ -224,22 +251,58 @@ onMounted(async () => {
   border-color: var(--ow-tarum);
   box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
 }
-.ow-chip__count {
+/* ---------- Pil jenis buku ---------- */
+.ow-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+}
+.ow-pill {
+  min-height: 40px;
+  padding: 0 0.95rem;
+  border: 1px solid var(--ow-line);
+  border-radius: 8px;
+  background: var(--ow-paper);
+  color: var(--ow-ink);
+  font-size: 0.9rem;
   font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.ow-pill:hover {
+  border-color: var(--ow-tarum);
+  color: var(--ow-tarum);
+}
+.ow-pill.active {
+  background: var(--ow-tarum);
+  border-color: var(--ow-tarum);
+  color: #fff;
+  font-weight: 600;
+}
+.ow-pill__count {
   font-size: 0.8em;
-  color: var(--ow-ink-soft);
-  margin-left: 0.15rem;
+  margin-left: 0.2rem;
+  opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Hasil ---------- */
 .ow-count {
-  margin: 1.25rem 0 1.75rem;
+  margin: 0 0 1rem;
   font-size: 0.9rem;
   color: var(--ow-ink-soft);
 }
+.ow-count strong {
+  color: var(--ow-ink);
+}
 .ow-shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 2.5rem 2.25rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
   transition: opacity 0.15s ease;
 }
 .ow-shelf.is-loading {
@@ -248,13 +311,38 @@ onMounted(async () => {
 .ow-pages {
   margin-top: 3rem !important;
 }
-@media (max-width: 575.98px) {
-  .ow-intro {
-    margin-bottom: 1.75rem;
-  }
+@media (max-width: 1199.98px) {
   .ow-shelf {
-    grid-template-columns: 1fr;
-    gap: 1.75rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767.98px) {
+  .ow-shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .ow-intro {
+    padding: 1.35rem 1.1rem 1.25rem;
+  }
+  .ow-intro__head {
+    padding-bottom: 1.1rem;
+    margin-bottom: 1.1rem;
+  }
+}
+@media (max-width: 575.98px) {
+  .ow-search__btn {
+    padding-inline: 1.1rem;
+  }
+  /* Di ponsel pil digulir menyamping agar bingkai tidak terlalu tinggi. */
+  .ow-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -1.1rem;
+    padding-inline: 1.1rem;
+  }
+  .ow-pills::-webkit-scrollbar {
+    display: none;
   }
 }
 </style>

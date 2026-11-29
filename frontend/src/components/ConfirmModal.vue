@@ -6,6 +6,8 @@ defineProps({
   confirmText: { type: String, default: 'Ya' },
   danger: Boolean,
   busy: Boolean,
+  // Tombol konfirmasi tetap mati sampai syarat di dalam isi modal terpenuhi.
+  confirmDisabled: Boolean,
 })
 defineEmits(['confirm', 'cancel'])
 </script>
@@ -47,7 +49,7 @@ defineEmits(['confirm', 'cancel'])
               type="button"
               class="btn"
               :class="danger ? 'btn-danger' : 'btn-primary'"
-              :disabled="busy"
+              :disabled="busy || confirmDisabled"
               @click="$emit('confirm')"
             >
               <span v-if="busy" class="spinner-border spinner-border-sm"></span>{{ confirmText }}

@@ -114,6 +114,25 @@ test('only an admin can upload or remove a cover', function () {
     expect($book->refresh()->cover_path)->toBeNull();
 });
 
+test('loan items carry the book cover_url and category_id', function () {
+    $withCover = makeBook();
+    $plain = makeBook();
+    asUser(makeUser('admin'));
+    $url = $this->post("/api/books/{$withCover->id}/cover", ['cover' => fakeCover()], ['Accept' => 'application/json'])
+        ->json('data.cover_url');
+
+    $member = makeMember();
+    asUser($member->user);
+    $this->postJson('/api/loans', ['book_ids' => [$withCover->id, $plain->id]])->assertCreated();
+
+    $items = collect($this->getJson('/api/my/loans')->assertOk()->json('data.0.items'))
+        ->keyBy('book.id');
+
+    expect($items[$withCover->id]['book']['cover_url'])->toBe($url)
+        ->and($items[$withCover->id]['book']['category_id'])->toBe($withCover->category_id)
+        ->and($items[$plain->id]['book']['cover_url'])->toBeNull();
+});
+
 test('deleting a book also deletes its cover file', function () {
     $book = makeBook();
     asUser(makeUser('admin'));

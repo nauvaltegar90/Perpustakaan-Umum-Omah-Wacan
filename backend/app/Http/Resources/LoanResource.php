@@ -23,6 +23,8 @@ class LoanResource extends JsonResource
                 'id' => $this->member->id,
                 'member_number' => $this->member->member_number,
                 'name' => $this->member->user->name,
+                'identity_type' => $this->member->identity_type,
+                'identity_verified' => $this->member->isIdentityVerified(),
             ],
             'handed_over_by' => $this->handedOverBy
                 ? ['id' => $this->handedOverBy->id, 'name' => $this->handedOverBy->name]

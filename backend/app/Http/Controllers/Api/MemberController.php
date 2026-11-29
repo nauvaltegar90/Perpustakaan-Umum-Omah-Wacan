@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ResetMemberPasswordRequest;
 use App\Http\Requests\StoreMemberRequest;
 use App\Http\Requests\UpdateMemberRequest;
+use App\Http\Requests\VerifyIdentityRequest;
 use App\Http\Resources\MemberResource;
 use App\Models\Member;
 use App\Services\MemberService;
@@ -23,6 +24,8 @@ class MemberController extends Controller
         $members = Member::query()
             ->with('user')
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            ->when($request->query('identity') === 'unverified', fn ($q) => $q->whereNull('identity_verified_at'))
+            ->when($request->query('identity') === 'verified', fn ($q) => $q->whereNotNull('identity_verified_at'))
             ->when($request->filled('search'), fn ($q) => $q->where(
                 fn ($q) => $q->where('member_number', 'like', $term)
                     ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $term)->orWhere('email', 'like', $term))
@@ -40,9 +43,17 @@ class MemberController extends Controller
 
     public function store(StoreMemberRequest $request)
     {
-        $member = $this->members->register($request->validated());
+        // Didaftarkan petugas di meja: kartu identitas sudah dilihat.
+        $member = $this->members->register($request->validated(), $request->user());
 
         return (new MemberResource($member))->response()->setStatusCode(201);
+    }
+
+    public function verifyIdentity(VerifyIdentityRequest $request, Member $member)
+    {
+        return new MemberResource(
+            $this->members->verifyIdentity($member, $request->validated('identity_type'), $request->user())
+        );
     }
 
     public function update(UpdateMemberRequest $request, Member $member)

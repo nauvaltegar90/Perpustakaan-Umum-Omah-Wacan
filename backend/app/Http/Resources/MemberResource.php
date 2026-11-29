@@ -18,6 +18,9 @@ class MemberResource extends JsonResource
             'phone' => $this->phone,
             'address' => $this->address,
             'status' => $this->status,
+            'identity_type' => $this->identity_type,
+            'identity_verified' => $this->isIdentityVerified(),
+            'identity_verified_at' => $this->identity_verified_at?->toIso8601String(),
             'active_books' => $this->activeBookCount(),
         ];
     }

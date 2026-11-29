@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 
 // 1. Publik
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::get('/books', [BookController::class, 'index']);
 Route::get('/books/{book}', [BookController::class, 'show']);
 Route::get('/books/{book}/cover', [BookController::class, 'cover']);
@@ -58,6 +59,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/members/{member}/password', [MemberController::class, 'resetPassword']);
         Route::put('/members/{member}/deactivate', [MemberController::class, 'deactivate']);
         Route::put('/members/{member}/activate', [MemberController::class, 'activate']);
+        Route::put('/members/{member}/verify-identity', [MemberController::class, 'verifyIdentity']);
         Route::delete('/members/{member}', [MemberController::class, 'destroy']);
 
         Route::get('/dashboard/stats', [DashboardController::class, 'stats']);

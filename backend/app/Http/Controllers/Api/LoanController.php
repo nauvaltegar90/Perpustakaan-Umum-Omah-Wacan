@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\HandoverLoanRequest;
 use App\Http\Requests\ReturnLoanRequest;
 use App\Http\Requests\StoreLoanRequest;
 use App\Http\Resources\LoanResource;
@@ -59,9 +60,11 @@ class LoanController extends Controller
         return new LoanResource($loan->load(Loan::WITH));
     }
 
-    public function handover(Request $request, Loan $loan)
+    public function handover(HandoverLoanRequest $request, Loan $loan)
     {
-        return new LoanResource($this->loans->handover($loan, $request->user()));
+        return new LoanResource(
+            $this->loans->handover($loan, $request->user(), $request->identityType())
+        );
     }
 
     public function returnItems(ReturnLoanRequest $request, Loan $loan)

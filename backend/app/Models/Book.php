@@ -45,4 +45,12 @@ class Book extends Model
     {
         return $query->where('available_copies', '>', 0);
     }
+
+    /** ?v= berubah setiap sampul diganti, jadi peramban tidak menampilkan gambar lama. */
+    public function coverUrl(): ?string
+    {
+        return $this->cover_path
+            ? url("/api/books/{$this->id}/cover").'?v='.pathinfo($this->cover_path, PATHINFO_FILENAME)
+            : null;
+    }
 }

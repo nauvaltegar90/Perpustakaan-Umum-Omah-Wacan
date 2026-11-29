@@ -11,10 +11,14 @@ use Illuminate\Support\Str;
 
 class MemberService
 {
-    /** BR-45, BR-46: users + members dalam satu transaksi, nomor AGT-0001 dari id. */
-    public function register(array $data): Member
+    /**
+     * BR-45, BR-46: users + members dalam satu transaksi, nomor AGT-0001 dari id.
+     * $staff terisi bila petugas mendaftarkan di meja: kartu identitas sudah dilihat,
+     * jadi langsung terverifikasi. Daftar mandiri ($staff null) belum terverifikasi.
+     */
+    public function register(array $data, ?User $staff = null): Member
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $staff) {
             $user = (new User)->forceFill([
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -28,12 +32,45 @@ class MemberService
                 'phone' => $data['phone'] ?? null,
                 'address' => $data['address'] ?? null,
                 'status' => Member::STATUS_ACTIVE,
+                'identity_type' => $data['identity_type'] ?? null,
+                'identity_verified_at' => $staff ? now() : null,
+                'identity_verified_by' => $staff?->id,
             ]);
 
             $member->update(['member_number' => sprintf('AGT-%04d', $member->id)]);
 
             return $member->load('user');
         });
+    }
+
+    /** Petugas sudah mencocokkan kartu identitas dengan nama anggota; cukup sekali. */
+    public function verifyIdentity(Member $member, string $type, User $staff): Member
+    {
+        return DB::transaction(function () use ($member, $type, $staff) {
+            $member = Member::whereKey($member->id)->lockForUpdate()->firstOrFail();
+
+            if ($member->isIdentityVerified()) {
+                throw new BusinessRuleException(
+                    'IDENTITY_ALREADY_VERIFIED',
+                    'Identitas anggota ini sudah diverifikasi.',
+                    409,
+                );
+            }
+
+            $this->markVerified($member, $type, $staff);
+
+            return $member->load('user');
+        });
+    }
+
+    /** Dipakai juga saat penyerahan buku pertama (LoanService::handover). */
+    public function markVerified(Member $member, string $type, User $staff): void
+    {
+        $member->update([
+            'identity_type' => $type,
+            'identity_verified_at' => now(),
+            'identity_verified_by' => $staff->id,
+        ]);
     }
 
     public function update(Member $member, array $data): Member

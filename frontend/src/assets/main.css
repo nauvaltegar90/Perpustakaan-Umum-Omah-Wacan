@@ -133,6 +133,15 @@ a {
   box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
 }
 
+.form-check-input:checked {
+  background-color: var(--ow-tarum);
+  border-color: var(--ow-tarum);
+}
+.form-check-input:focus {
+  border-color: var(--ow-tarum);
+  box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
+}
+
 /* ---------- Pagination ---------- */
 .pagination {
   --bs-pagination-color: var(--ow-ink);
@@ -175,6 +184,38 @@ a {
 }
 .modal-content {
   border-radius: 10px;
+}
+
+/* Navigasi atas (publik & anggota): garis bawah menandai halaman aktif. */
+.ow-mainnav {
+  gap: 1.75rem;
+  margin-left: 2.25rem;
+  align-self: stretch;
+}
+.ow-mainnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ow-ink-soft);
+  text-decoration: none;
+  font-weight: 700;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.ow-mainnav a:hover {
+  color: var(--ow-ink);
+}
+.ow-mainnav a.is-active {
+  color: var(--ow-tarum);
+  border-bottom-color: var(--ow-tarum);
+}
+@media (max-width: 991.98px) {
+  .ow-mainnav {
+    gap: 1rem;
+    margin-left: 1rem;
+    font-size: 0.925rem;
+  }
 }
 
 /* Penyaring berbentuk tab: garis bawah menandai yang aktif. */

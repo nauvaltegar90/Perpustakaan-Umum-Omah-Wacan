@@ -18,6 +18,9 @@ class LoanItemResource extends JsonResource
                 'title' => $this->book->title,
                 'author' => $this->book->author,
                 'print_status' => $this->book->print_status,
+                // Tambahan (tidak mengubah field lama): agar sampul di halaman pesanan sama dengan katalog.
+                'category_id' => $this->book->category_id,
+                'cover_url' => $this->book->coverUrl(),
             ],
             'returned_at' => $this->returned_at?->toDateString(),
             'condition' => $this->condition,
