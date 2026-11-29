@@ -10,13 +10,13 @@ import SearchFilterBar from '@/components/SearchFilterBar.vue'
 import FormModal from '@/components/FormModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { errorText, fieldErrors } from '@/utils/labels'
+import { errorText, fieldErrors, identityTypes, identityOptions } from '@/utils/labels'
 import { emailOk, passwordOk, phoneOk, hasErrors } from '@/utils/validate'
 
 const ui = useUiStore()
 const search = ref('')
 const debounced = useDebounce(search)
-const filters = reactive({ search: '', status: '' })
+const filters = reactive({ search: '', status: '', identity: '' })
 watch(debounced, (v) => (filters.search = v))
 const { items, meta, loading, error, page, load } = usePaginatedList(
   memberService.list,
@@ -30,6 +30,7 @@ const columns = [
   { key: 'email', label: 'Email' },
   { key: 'phone', label: 'Telepon' },
   { key: 'active_books', label: 'Buku aktif' },
+  { key: 'identity', label: 'Kartu identitas' },
   { key: 'status', label: 'Status' },
 ]
 
@@ -42,6 +43,7 @@ const form = reactive({
   password_confirmation: '',
   phone: '',
   address: '',
+  identity_type: '',
 })
 const errs = ref({})
 const formError = ref('')
@@ -56,6 +58,7 @@ function openForm(row) {
     password_confirmation: '',
     phone: row?.phone ?? '',
     address: row?.address ?? '',
+    identity_type: '',
   })
   errs.value = {}
   formError.value = ''
@@ -71,6 +74,7 @@ async function save() {
       e.password = 'Kata sandi minimal 8 karakter dan harus memuat huruf dan angka.'
     if (form.password !== form.password_confirmation)
       e.password_confirmation = 'Konfirmasi kata sandi tidak sama.'
+    if (!form.identity_type) e.identity_type = 'Pilih jenis kartu identitas.'
   }
   if (!phoneOk(form.phone)) e.phone = 'Nomor telepon tidak valid.'
   if (form.address.length > 500) e.address = 'Alamat terlalu panjang.'
@@ -93,6 +97,7 @@ async function save() {
         ...payload,
         password: form.password,
         password_confirmation: form.password_confirmation,
+        identity_type: form.identity_type,
       })
       ui.pushToast('success', `Anggota terdaftar dengan nomor ${m.member_number}.`)
     }
@@ -133,6 +138,33 @@ async function savePw() {
   } catch (err) {
     pwErrs.value = fieldErrors(err)
     if (!err.handled && !hasErrors(pwErrs.value)) pwError.value = errorText(err)
+  } finally {
+    busy.value = false
+  }
+}
+
+// verifikasi kartu identitas di meja (anggota yang daftar sendiri)
+const idTarget = ref(null)
+const idType = ref('')
+const idError = ref('')
+function openVerify(row) {
+  idTarget.value = row
+  idType.value = row.identity_type ?? ''
+  idError.value = ''
+}
+async function saveVerify() {
+  if (!idType.value) {
+    idError.value = 'Pilih jenis kartu yang ditunjukkan.'
+    return
+  }
+  busy.value = true
+  try {
+    await memberService.verifyIdentity(idTarget.value.id, idType.value)
+    ui.pushToast('success', `Identitas ${idTarget.value.name} terverifikasi.`)
+    idTarget.value = null
+    await load()
+  } catch (err) {
+    if (!err.handled) idError.value = errorText(err)
   } finally {
     busy.value = false
   }
@@ -197,6 +229,11 @@ async function doDelete() {
         <option value="active">Aktif</option>
         <option value="inactive">Nonaktif</option>
       </select>
+      <select v-model="filters.identity" class="form-select w-auto" aria-label="Kartu identitas">
+        <option value="">Semua kartu identitas</option>
+        <option value="unverified">Belum dicek</option>
+        <option value="verified">Sudah dicek</option>
+      </select>
     </SearchFilterBar>
     <DataTable
       :columns="columns"
@@ -208,8 +245,21 @@ async function doDelete() {
       @retry="load"
     >
       <template #cell-phone="{ row }">{{ row.phone || '-' }}</template>
+      <template #cell-identity="{ row }">
+        <span v-if="row.identity_verified" class="ow-id">{{
+          identityTypes[row.identity_type] ?? 'Sudah dicek'
+        }}</span>
+        <span v-else class="ow-id is-pending">Belum dicek</span>
+      </template>
       <template #cell-status="{ row }"><StatusBadge type="active" :value="row.status" /></template>
       <template #actions="{ row }">
+        <button
+          v-if="!row.identity_verified"
+          class="btn btn-sm btn-primary"
+          @click="openVerify(row)"
+        >
+          Verifikasi identitas
+        </button>
         <button class="btn btn-sm btn-outline-primary" @click="openForm(row)">Ubah</button>
         <button class="btn btn-sm btn-outline-primary" @click="openPw(row)">
           Atur ulang sandi
@@ -276,6 +326,22 @@ async function doDelete() {
           />
           <div class="invalid-feedback">{{ errs.password_confirmation }}</div>
         </div>
+        <div class="mb-3">
+          <label for="midtype" class="form-label">Kartu identitas yang dicek</label>
+          <select
+            id="midtype"
+            v-model="form.identity_type"
+            class="form-select"
+            :class="{ 'is-invalid': errs.identity_type }"
+          >
+            <option value="" disabled>Pilih jenis kartu</option>
+            <option v-for="o in identityOptions" :key="o.value" :value="o.value">
+              {{ o.label }}
+            </option>
+          </select>
+          <div class="invalid-feedback">{{ errs.identity_type }}</div>
+          <div class="form-text">Hanya jenis kartu yang dicatat, nomornya tidak disimpan.</div>
+        </div>
       </template>
       <div class="mb-3">
         <label for="mphone" class="form-label">Telepon</label>
@@ -334,6 +400,29 @@ async function doDelete() {
       </div>
     </FormModal>
 
+    <FormModal
+      :show="!!idTarget"
+      title="Verifikasi kartu identitas"
+      :busy="busy"
+      :error="idError"
+      @submit="saveVerify"
+      @cancel="idTarget = null"
+    >
+      <p>
+        Cocokkan nama di kartu dengan <strong>{{ idTarget?.name }}</strong> ({{
+          idTarget?.member_number
+        }}). Kartu harus atas nama anggota sendiri.
+      </p>
+      <label for="vidtype" class="form-label">Kartu yang ditunjukkan</label>
+      <select id="vidtype" v-model="idType" class="form-select">
+        <option value="" disabled>Pilih jenis kartu</option>
+        <option v-for="o in identityOptions" :key="o.value" :value="o.value">
+          {{ o.label }}
+        </option>
+      </select>
+      <div class="form-text">Setelah diverifikasi, anggota bisa langsung meminjam buku.</div>
+    </FormModal>
+
     <ConfirmModal
       :show="!!toggleTarget"
       :title="toggleTarget?.status === 'active' ? 'Nonaktifkan anggota' : 'Aktifkan anggota'"
@@ -355,3 +444,14 @@ async function doDelete() {
     />
   </div>
 </template>
+
+<style scoped>
+.ow-id {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.ow-id.is-pending {
+  font-weight: 700;
+  color: var(--ow-soga);
+}
+</style>

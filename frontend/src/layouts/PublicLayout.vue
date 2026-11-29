@@ -1,19 +1,18 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterView, RouterLink } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import BrandMark from '@/components/BrandMark.vue'
+import MainNav from '@/components/MainNav.vue'
 import { useAuthStore } from '@/stores/auth'
 import { homeFor } from '@/router'
 import * as libraryInfo from '@/services/libraryInfoService'
+import { publicNav, memberNav, bottomItems } from '@/utils/navigation'
 
 const auth = useAuthStore()
-const nav = [
-  { to: '/', icon: 'bi-book', label: 'Katalog' },
-  { to: '/opening-hours', icon: 'bi-clock', label: 'Jam Buka' },
-  { to: '/about', icon: 'bi-info-circle', label: 'Tentang' },
-]
+// Anggota yang membuka halaman publik tetap melihat menu anggotanya.
+const nav = computed(() => (auth.isMember ? memberNav : publicNav))
 
 const hours = ref('')
 const fmt = (t) => String(t).slice(0, 5).replace(':', '.')
@@ -30,14 +29,11 @@ onMounted(async () => {
 <template>
   <div class="d-flex flex-column min-vh-100">
     <TopBar contained>
-      <nav class="ow-mainnav d-none d-md-flex" aria-label="Navigasi utama">
-        <RouterLink to="/" exact-active-class="is-active">Katalog</RouterLink>
-        <RouterLink to="/opening-hours" active-class="is-active">Jam Buka</RouterLink>
-        <RouterLink to="/about" active-class="is-active">Tentang</RouterLink>
-        <RouterLink v-if="auth.isLoggedIn && auth.role" :to="homeFor(auth.role)">
-          {{ auth.isMember ? 'Area anggota' : 'Panel' }}
+      <MainNav :items="nav">
+        <RouterLink v-if="auth.isLoggedIn && !auth.isMember" :to="homeFor(auth.role)">
+          Panel
         </RouterLink>
-      </nav>
+      </MainNav>
     </TopBar>
 
     <main class="container ow-main flex-grow-1">
@@ -57,40 +53,19 @@ onMounted(async () => {
           <strong>{{ hours }}</strong>
         </div>
         <nav class="ow-footer__links" aria-label="Tautan bawah">
+          <RouterLink to="/catalog">Katalog</RouterLink>
           <RouterLink to="/opening-hours">Jam buka</RouterLink>
           <RouterLink to="/about">Tentang kami</RouterLink>
-          <RouterLink v-if="!auth.isLoggedIn" to="/login">Masuk anggota</RouterLink>
+          <RouterLink v-if="!auth.isLoggedIn" to="/daftar">Daftar anggota</RouterLink>
         </nav>
       </div>
     </footer>
 
-    <BottomNav :items="nav" />
+    <BottomNav :items="bottomItems(nav)" />
   </div>
 </template>
 
 <style scoped>
-.ow-mainnav {
-  gap: 1.75rem;
-  margin-left: 2.25rem;
-  align-self: stretch;
-}
-.ow-mainnav a {
-  display: inline-flex;
-  align-items: center;
-  color: var(--ow-ink-soft);
-  text-decoration: none;
-  font-weight: 500;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-.ow-mainnav a:hover {
-  color: var(--ow-ink);
-}
-.ow-mainnav a.is-active {
-  color: var(--ow-tarum);
-  border-bottom-color: var(--ow-tarum);
-  font-weight: 600;
-}
 .ow-main {
   padding-top: 2rem;
   padding-bottom: 6rem;

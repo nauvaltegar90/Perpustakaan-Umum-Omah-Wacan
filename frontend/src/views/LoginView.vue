@@ -93,7 +93,7 @@ async function submit() {
         <span v-if="busy" class="spinner-border spinner-border-sm"></span>Masuk
       </button>
       <p class="small text-muted text-center mt-3 mb-0">
-        Belum punya akun? Daftar langsung di meja petugas Omah Wacan.
+        Belum punya akun? <router-link to="/daftar">Daftar sebagai anggota</router-link>
       </p>
     </form>
   </div>

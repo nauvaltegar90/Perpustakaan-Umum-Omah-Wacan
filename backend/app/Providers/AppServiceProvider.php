@@ -22,5 +22,8 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($key);
         });
+
+        // Daftar mandiri: 5 percobaan per menit per alamat IP (diperketat di paket keamanan).
+        RateLimiter::for('register', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
     }
 }

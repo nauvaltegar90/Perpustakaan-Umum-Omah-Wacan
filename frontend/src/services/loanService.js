@@ -2,7 +2,9 @@ import api from './api'
 export const list = (params) => api.get('/loans', { params }).then((r) => r.data)
 export const get = (id) => api.get(`/loans/${id}`).then((r) => r.data.data)
 export const place = (bookIds) => api.post('/loans', { book_ids: bookIds }).then((r) => r.data.data)
-export const handover = (id) => api.put(`/loans/${id}/handover`).then((r) => r.data.data)
+// identity = { identity_type, identity_checked } hanya untuk anggota yang belum terverifikasi.
+export const handover = (id, identity = {}) =>
+  api.put(`/loans/${id}/handover`, identity).then((r) => r.data.data)
 export const returnItems = (id, items) =>
   api.put(`/loans/${id}/return`, { items }).then((r) => r.data.data)
 export const cancel = (id) => api.put(`/loans/${id}/cancel`).then((r) => r.data.data)

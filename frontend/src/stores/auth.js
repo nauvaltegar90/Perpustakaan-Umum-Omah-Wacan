@@ -11,10 +11,18 @@ export const useAuthStore = defineStore('auth', {
     isStaff: (s) => ['admin', 'librarian'].includes(s.user?.role),
     isAdmin: (s) => s.user?.role === 'admin',
     isMember: (s) => s.user?.role === 'member',
+    // Anggota yang daftar sendiri dan belum dicek kartu identitasnya di meja petugas.
+    needsIdentityCheck: (s) => s.user?.role === 'member' && s.user?.member?.identity_verified === false,
   },
   actions: {
     async login(email, password) {
-      const data = await authService.login(email, password)
+      return this.start(await authService.login(email, password))
+    },
+    /** Daftar mandiri: server langsung mengembalikan token, jadi pengguna langsung masuk. */
+    async register(payload) {
+      return this.start(await authService.register(payload))
+    },
+    start(data) {
       this.token = data.token
       this.user = data.user
       localStorage.setItem(KEY, data.token)

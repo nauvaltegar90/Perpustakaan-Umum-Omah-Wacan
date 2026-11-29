@@ -18,10 +18,7 @@ class BookResource extends JsonResource
             'isbn' => $this->isbn,
             'shelf_location' => $this->shelf_location,
             'description' => $this->description,
-            // ?v= berubah setiap sampul diganti, jadi peramban tidak menampilkan gambar lama.
-            'cover_url' => $this->cover_path
-                ? url("/api/books/{$this->id}/cover").'?v='.pathinfo($this->cover_path, PATHINFO_FILENAME)
-                : null,
+            'cover_url' => $this->resource->coverUrl(),
             'print_status' => $this->print_status,
             'category' => $this->category
                 ? ['id' => $this->category->id, 'name' => $this->category->name]

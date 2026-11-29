@@ -22,11 +22,26 @@ export function useOrderBook(onDone) {
     target.value = book
   }
 
+  // Kebalikan dari memesan adalah PUT /loans/{id}/cancel (selama masih "reserved").
+  async function undo(loan) {
+    try {
+      await loanService.cancel(loan.id)
+      ui.pushToast('success', 'Pesanan dibatalkan. Stok buku dikembalikan.')
+      if (onDone) await onDone()
+    } catch (e) {
+      if (!e.handled) ui.pushToast('error', errorText(e))
+    }
+  }
+
   async function confirm() {
     busy.value = true
     try {
       const loan = await loanService.place([target.value.id])
-      ui.pushToast('success', `Berhasil. Ambil sebelum ${formatDateTime(loan.pickup_deadline)}.`)
+      ui.pushToast(
+        'success',
+        `“${target.value.title}” dipesan. Ambil sebelum ${formatDateTime(loan.pickup_deadline)}.`,
+        { action: { label: 'Batalkan', run: () => undo(loan) } },
+      )
       target.value = null
       if (onDone) await onDone()
     } catch (e) {

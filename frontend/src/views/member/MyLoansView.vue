@@ -1,152 +1,110 @@
 <script setup>
-import { ref, reactive, onMounted, onUnmounted } from 'vue'
+import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import * as loanService from '@/services/loanService'
 import { usePaginatedList } from '@/composables/usePaginatedList'
-import { useUiStore } from '@/stores/ui'
-import StatusBadge from '@/components/StatusBadge.vue'
+import { useCancelLoan } from '@/composables/useCancelLoan'
+import PageHeader from '@/components/PageHeader.vue'
+import LoanCard from '@/components/LoanCard.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import AlertMessage from '@/components/AlertMessage.vue'
-import EmptyState from '@/components/EmptyState.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
-import FineSummary from '@/components/FineSummary.vue'
-import { formatDate, formatDateTime } from '@/utils/formatDate'
-import { formatRupiah } from '@/utils/formatRupiah'
-import { pickupCountdown } from '@/utils/pickupCountdown'
-import { loanStatusKey, errorText } from '@/utils/labels'
 
-const ui = useUiStore()
-const filters = reactive({ group: 'active' })
+const route = useRoute()
+
+// Satu komponen untuk dua halaman: /member/loans (pesanan berjalan) dan
+// /member/history (riwayat). Kelompoknya diambil dari meta route.
+const groupFromRoute = () => (route.meta.group === 'history' ? 'history' : 'active')
+const filters = reactive({ group: groupFromRoute() })
 const { items, meta, loading, error, page, load } = usePaginatedList(loanService.myLoans, filters)
+
+watch(
+  () => route.meta.group,
+  () => (filters.group = groupFromRoute()),
+)
+const isHistory = computed(() => filters.group === 'history')
+const title = computed(() => (isHistory.value ? 'Riwayat' : 'Pesanan saya'))
 
 const now = ref(Date.now())
 let timer
 onMounted(() => (timer = setInterval(() => (now.value = Date.now()), 60000)))
 onUnmounted(() => clearInterval(timer))
 
-const cancelTarget = ref(null)
-const busy = ref(false)
-async function doCancel() {
-  busy.value = true
-  try {
-    await loanService.cancel(cancelTarget.value.id)
-    ui.pushToast('success', 'Pesanan dibatalkan.')
-    cancelTarget.value = null
-    await load()
-  } catch (e) {
-    if (!e.handled) ui.pushToast('error', errorText(e))
-    cancelTarget.value = null
-  } finally {
-    busy.value = false
-  }
-}
+const cancel = useCancelLoan(load)
 
-const itemState = (it) => {
-  if (!it.returned_at) return 'Belum dikembalikan'
-  if (it.condition && it.condition !== 'good' && !it.settled_at) return 'Menunggu penyelesaian'
-  return 'Sudah dikembalikan'
-}
+const lede = computed(() => {
+  if (filters.group === 'history')
+    return 'Pesanan yang sudah selesai, dibatalkan, atau tidak diambil.'
+  return 'Buku yang sedang kamu pesan atau pinjam, beserta batas waktunya.'
+})
 </script>
 
 <template>
   <div>
-    <h1 class="ow-page-title mb-3">Pesanan Saya</h1>
-    <div class="ow-tabs mb-3">
-      <button
-        class="ow-chip"
-        :class="{ active: filters.group === 'active' }"
-        @click="filters.group = 'active'"
-      >
-        Aktif
-      </button>
-      <button
-        class="ow-chip"
-        :class="{ active: filters.group === 'history' }"
-        @click="filters.group = 'history'"
-      >
-        Riwayat
-      </button>
-    </div>
+    <PageHeader :title="title" :crumbs="[{ label: 'Beranda', to: '/member' }, { label: title }]">
+      <template #lede>{{ lede }}</template>
+      <!-- Di ponsel menu bawah tidak memuat Riwayat, jadi tautannya ada di sini. -->
+      <template #actions>
+        <RouterLink v-if="!isHistory" to="/member/history" class="btn btn-outline-primary">
+          <i class="bi bi-clock-history" aria-hidden="true"></i>Lihat riwayat
+        </RouterLink>
+        <RouterLink v-else to="/member/loans" class="btn btn-outline-primary">
+          <i class="bi bi-journal-check" aria-hidden="true"></i>Pesanan yang berjalan
+        </RouterLink>
+      </template>
+    </PageHeader>
 
     <LoadingSpinner v-if="loading && !items.length" />
     <AlertMessage v-else-if="error" :message="error" retry @retry="load" />
-    <EmptyState v-else-if="!items.length" message="Belum ada pesanan.">
-      <router-link to="/member/catalog" class="btn btn-primary mt-3">Lihat katalog</router-link>
-    </EmptyState>
-    <div v-else class="d-flex flex-column gap-3">
-      <div
-        v-for="l in items"
-        :key="l.id"
-        class="ow-card"
-        :style="{
-          borderColor: l.status === 'borrowed' && l.is_late ? 'var(--ow-danger)' : undefined,
-          opacity: ['returned', 'expired', 'cancelled'].includes(l.status) ? 0.75 : 1,
-        }"
-      >
-        <div class="d-flex justify-content-between align-items-start mb-2">
-          <strong>Pesanan #{{ l.id }}</strong>
-          <StatusBadge type="loan" :value="loanStatusKey(l)" />
-        </div>
-        <ul class="list-unstyled mb-2">
-          <li v-for="it in l.items" :key="it.id" class="py-1 border-bottom">
-            <div class="d-flex justify-content-between gap-2">
-              <span>{{ it.book.title }}</span>
-              <span
-                v-if="l.status !== 'reserved' && l.status !== 'cancelled' && l.status !== 'expired'"
-                class="small text-muted text-end"
-              >
-                {{ itemState(it) }}
-                <StatusBadge v-if="it.condition" type="condition" :value="it.condition" />
-              </span>
-            </div>
-            <div
-              v-if="it.returned_at && it.condition && it.condition !== 'good' && !it.settled_at"
-              class="small"
-              style="color: #b07a1a"
-            >
-              Menunggu penyelesaian · denda terlambat saat ini
-              {{ formatRupiah(it.running_late_fine) }}
-              (denda terlambat masih bertambah per hari)
-            </div>
-          </li>
-        </ul>
-
-        <div v-if="l.status === 'reserved'" class="small">
-          <div class="text-muted">Dipesan {{ formatDateTime(l.reserved_at) }}</div>
-          <div>
-            <strong>{{ pickupCountdown(l.pickup_deadline, now).text }}</strong>
-            · batas ambil {{ formatDateTime(l.pickup_deadline) }}
-          </div>
-          <button class="btn btn-outline-danger btn-sm mt-2" @click="cancelTarget = l">
-            Batalkan pesanan
-          </button>
-        </div>
-        <div v-else-if="l.status === 'borrowed'" class="small">
-          Dipinjam {{ formatDate(l.borrowed_at) }} · jatuh tempo {{ formatDate(l.due_date) }}
-        </div>
-        <div v-else-if="l.status === 'returned'" class="small text-muted">
-          Selesai {{ formatDate(l.completed_at) }}
-        </div>
-        <div v-else-if="l.status === 'expired'" class="small text-muted">Batas ambil terlewat.</div>
-
-        <div v-if="l.items.some((i) => i.fines?.length)" class="mt-2 small">
-          <div class="fw-semibold">Denda</div>
-          <FineSummary :fines="l.items.flatMap((i) => i.fines || [])" />
-        </div>
-      </div>
+    <div v-else-if="!items.length" class="ow-empty">
+      <template v-if="filters.group === 'active'">
+        <h2 class="h4">Belum ada pesanan aktif</h2>
+        <p>Pesan buku dari katalog, lalu ambil di meja petugas sebelum batas ambil.</p>
+        <RouterLink to="/member/catalog" class="btn btn-primary">Buka katalog</RouterLink>
+      </template>
+      <template v-else>
+        <h2 class="h4">Riwayat masih kosong</h2>
+        <p>Pesanan yang sudah selesai, dibatalkan, atau tidak diambil akan tercatat di sini.</p>
+      </template>
+    </div>
+    <div v-else class="ow-loanlist" :class="{ 'is-loading': loading }">
+      <LoanCard v-for="l in items" :key="l.id" :loan="l" :now="now" @cancel="cancel.ask" />
     </div>
 
     <PaginationBar :meta="meta" @change="page = $event" />
 
     <ConfirmModal
-      :show="!!cancelTarget"
+      :show="!!cancel.target.value"
       title="Batalkan pesanan"
       confirm-text="Batalkan pesanan"
       danger
-      :busy="busy"
-      message="Pesanan ini akan dibatalkan dan stok dikembalikan. Lanjutkan?"
-      @confirm="doCancel"
-      @cancel="cancelTarget = null"
-    />
+      :busy="cancel.busy.value"
+      @confirm="cancel.confirm"
+      @cancel="cancel.cancel"
+    >
+      Pesanan nomor {{ cancel.target.value?.id }} akan dibatalkan dan bukunya kembali tersedia untuk
+      anggota lain. Pembatalan tidak bisa diurungkan.
+    </ConfirmModal>
   </div>
 </template>
+
+<style scoped>
+.ow-loanlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: 1rem;
+  align-items: start;
+  transition: opacity 0.15s ease;
+}
+.ow-loanlist.is-loading {
+  opacity: 0.6;
+}
+.ow-empty {
+  max-width: 56ch;
+  padding: 1rem 0 2rem;
+}
+.ow-empty p {
+  color: var(--ow-ink-soft);
+}
+</style>

@@ -1,12 +1,14 @@
 <script setup>
-import { ref, reactive, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import * as bookService from '@/services/bookService'
 import * as categoryService from '@/services/categoryService'
 import { usePaginatedList } from '@/composables/usePaginatedList'
 import { useDebounce } from '@/composables/useDebounce'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
-import DataTable from '@/components/DataTable.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import AlertMessage from '@/components/AlertMessage.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import SearchFilterBar from '@/components/SearchFilterBar.vue'
 import FormModal from '@/components/FormModal.vue'
@@ -35,16 +37,14 @@ async function loadCategories() {
 }
 onMounted(loadCategories)
 
-const columns = [
-  { key: 'title', label: 'Judul' },
-  { key: 'author', label: 'Penulis' },
-  { key: 'category', label: 'Jenis' },
-  { key: 'publisher', label: 'Penerbit' },
-  { key: 'published_year', label: 'Tahun' },
-  { key: 'print_status', label: 'Penerbitan' },
-  { key: 'stock', label: 'Stok' },
-  { key: 'shelf_location', label: 'Rak' },
-]
+const lede = computed(() => {
+  const total = meta.value?.total ?? 0
+  const searching = search.value || filters.category_id || filters.print_status
+  if (searching) return `${total} judul cocok dengan pencarian.`
+  return auth.isAdmin
+    ? `${total} judul di katalog. Tambah buku, ubah data dan sampul, atau kelola jenis buku.`
+    : `${total} judul di katalog. Tambah buku baru atau ubah data dan stoknya.`
+})
 
 const blank = () => ({
   category_id: '',
@@ -285,17 +285,17 @@ async function doDelCat() {
 
 <template>
   <div>
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <h1 class="ow-page-title mb-0">Buku</h1>
-      <div class="d-flex gap-2">
+    <PageHeader title="Buku" :crumbs="[{ label: 'Panel', to: '/panel/dashboard' }, { label: 'Buku' }]">
+      <template #lede>{{ lede }}</template>
+      <template #actions>
         <button v-if="auth.isAdmin" class="btn btn-outline-primary" @click="openCats">
           Kelola jenis
         </button>
         <button class="btn btn-primary" @click="openForm(null)">
-          <i class="bi bi-plus-lg"></i>Tambah Buku
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>Tambah buku
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
     <SearchFilterBar v-model="search" placeholder="Cari judul atau penulis">
       <select v-model="filters.category_id" class="form-select w-auto" aria-label="Jenis buku">
         <option value="">Semua jenis</option>
@@ -312,38 +312,48 @@ async function doDelCat() {
       </select>
     </SearchFilterBar>
 
-    <DataTable
-      :columns="columns"
-      :rows="items"
-      :loading="loading"
-      :error="error"
-      has-actions
-      empty-text="Buku tidak ditemukan."
-      @retry="load"
-    >
-      <template #cell-title="{ row }">
-        <span class="d-inline-flex align-items-center gap-2">
-          <span style="width: 28px; flex: none">
-            <BookCover :title="row.title" :category-id="row.category?.id" :src="row.cover_url" />
-          </span>
-          <span>{{ row.title }}</span>
+    <LoadingSpinner v-if="loading && !items.length" />
+    <AlertMessage v-else-if="error" :message="error" retry @retry="load" />
+    <p v-else-if="!items.length" class="ow-empty">
+      {{ search || filters.category_id || filters.print_status ? 'Tidak ada buku yang cocok dengan pencarian.' : 'Belum ada buku. Tambahkan buku pertama.' }}
+    </p>
+    <div v-else class="ow-brows" :class="{ 'is-loading': loading }">
+      <article v-for="row in items" :key="row.id" class="ow-brow">
+        <span class="ow-brow__cover">
+          <BookCover
+            :title="row.title"
+            :author="row.author"
+            :category-id="row.category?.id"
+            :src="row.cover_url"
+          />
         </span>
-      </template>
-      <template #cell-category="{ row }">{{ row.category?.name }}</template>
-      <template #cell-publisher="{ row }">{{ row.publisher || '-' }}</template>
-      <template #cell-published_year="{ row }">{{ row.published_year || '-' }}</template>
-      <template #cell-print_status="{ row }"
-        ><StatusBadge type="print" :value="row.print_status"
-      /></template>
-      <template #cell-stock="{ row }">{{ row.available_copies }} / {{ row.total_copies }}</template>
-      <template #cell-shelf_location="{ row }">{{ row.shelf_location || '-' }}</template>
-      <template #actions="{ row }">
-        <button class="btn btn-sm btn-outline-primary" @click="openForm(row)">Ubah</button>
-        <button v-if="auth.isAdmin" class="btn btn-sm btn-outline-danger" @click="delTarget = row">
-          Hapus
-        </button>
-      </template>
-    </DataTable>
+        <div class="ow-brow__main">
+          <span class="ow-brow__title">{{ row.title }}</span>
+          <span class="ow-brow__meta">{{ row.author }}</span>
+          <span class="ow-brow__meta">
+            {{ [row.publisher, row.published_year].filter(Boolean).join(', ') || 'Penerbit belum diisi' }}
+          </span>
+        </div>
+        <div class="ow-brow__place">
+          <span>{{ (row.category?.name ?? '').replace(/^Buku\s+/i, '') }}</span>
+          <span class="ow-brow__meta">
+            <i class="bi bi-bookshelf" aria-hidden="true"></i>
+            {{ row.shelf_location || 'Rak belum diisi' }}
+          </span>
+          <StatusBadge v-if="row.print_status === 'out_of_print'" type="print" :value="row.print_status" />
+        </div>
+        <div class="ow-brow__stock" :class="{ 'is-out': row.available_copies <= 0 }">
+          <span class="ow-brow__num">{{ row.available_copies }}<small> / {{ row.total_copies }}</small></span>
+          <span class="ow-brow__meta">{{ row.available_copies > 0 ? 'tersedia' : 'dipinjam semua' }}</span>
+        </div>
+        <div class="ow-brow__actions">
+          <button class="btn btn-sm btn-outline-primary" @click="openForm(row)">Ubah</button>
+          <button v-if="auth.isAdmin" class="btn btn-sm btn-outline-danger" @click="delTarget = row">
+            Hapus
+          </button>
+        </div>
+      </article>
+    </div>
     <PaginationBar :meta="meta" @change="page = $event" />
 
     <FormModal
@@ -593,3 +603,93 @@ async function doDelCat() {
     />
   </div>
 </template>
+
+<style scoped>
+.ow-empty {
+  padding: 2.5rem 0;
+  color: var(--ow-ink-soft);
+}
+.ow-brows {
+  border: 1px solid var(--ow-line);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: opacity 0.15s ease;
+}
+.ow-brows.is-loading {
+  opacity: 0.6;
+}
+.ow-brow {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.2fr) 6.5rem auto;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  background: var(--ow-surface);
+}
+.ow-brow + .ow-brow {
+  border-top: 1px solid var(--ow-line);
+}
+.ow-brow__main,
+.ow-brow__place,
+.ow-brow__stock {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: flex-start;
+}
+.ow-brow__title {
+  font-family: var(--ow-font-display);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ow-brow__meta {
+  font-size: 0.85rem;
+  color: var(--ow-ink-soft);
+}
+.ow-brow__place {
+  font-size: 0.925rem;
+  gap: 0.1rem;
+}
+.ow-brow__num {
+  font-family: var(--ow-font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ow-daun);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ow-brow__num small {
+  font-size: 0.6em;
+  font-weight: 500;
+  color: var(--ow-ink-soft);
+}
+.ow-brow__stock.is-out .ow-brow__num {
+  color: var(--ow-bata);
+}
+.ow-brow__actions {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+@media (max-width: 991.98px) {
+  .ow-brow {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+  .ow-brow__place {
+    grid-column: 2;
+  }
+  .ow-brow__stock {
+    grid-column: 3;
+    grid-row: 1;
+    align-items: flex-end;
+  }
+  .ow-brow__actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+  .ow-brow__cover {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+}
+</style>

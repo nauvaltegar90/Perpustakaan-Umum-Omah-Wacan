@@ -47,6 +47,22 @@ export function formatDateTime(value) {
   return `${p.weekday}, ${p.day} ${BULAN[p.month - 1]} ${p.year} ${p.hour}.${p.minute}`
 }
 
+// Ringkas untuk ruang sempit: "Kamis 26 Nov, 22.00" (tahun dibuang).
+export function formatDateTimeShort(value) {
+  if (!value) return '-'
+  const p = jakartaParts(value)
+  return `${p.weekday} ${p.day} ${BULAN[p.month - 1]}, ${p.hour}.${p.minute}`
+}
+
+// Tanggal-saja tanpa tahun: "26 Nov".
+export function formatDateShort(value) {
+  if (!value) return '-'
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (m) return `${Number(m[3])} ${BULAN[Number(m[2]) - 1]}`
+  const p = jakartaParts(value)
+  return `${p.day} ${BULAN[p.month - 1]}`
+}
+
 export function formatTime(value) {
   if (!value) return '-'
   return String(value).slice(0, 5).replace(':', '.')

@@ -83,6 +83,43 @@
           }
         },
         {
+          "name": "GET /books?sort=newest",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/books?sort=newest&per_page=4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "description": "Buku yang terakhir dimasukkan tampil paling atas. Tanpa sort: urut judul."
+                },
+                {
+                  "key": "per_page",
+                  "value": "4"
+                }
+              ]
+            },
+            "description": "Akses: Publik (tanpa token). Dipakai beranda untuk koleksi terbaru.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "POST /books",
           "request": {
             "method": "POST",
@@ -568,7 +605,7 @@
                 "library-info"
               ]
             },
-            "description": "Akses: Publik (tanpa token)",
+            "description": "Akses: Publik (tanpa token). Balasan data: opening_time, closing_time, loan_days, pickup_days, max_books, late_fine_per_day.",
             "auth": {
               "type": "noauth"
             }
@@ -797,7 +834,16 @@
                 "handover"
               ]
             },
-            "description": "Akses: Role: admin,librarian"
+            "description": "Akses: Role: admin,librarian. Body hanya untuk anggota yang belum terverifikasi (daftar mandiri): tanpa identity_type + identity_checked:true ditolak IDENTITY_CHECK_REQUIRED (422). Anggota terverifikasi: body boleh kosong.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identity_type\": \"ktp\",\n  \"identity_checked\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {
@@ -922,6 +968,45 @@
               }
             }
           ]
+        },
+        {
+          "name": "POST /register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "register"
+              ]
+            },
+            "description": "Akses: Publik (tanpa token). Daftar mandiri, maks. 5 per menit per IP. Balasan 201 {token, user} seperti login. Akun langsung aktif, tetapi identity_verified=false sampai petugas mencocokkan kartu identitas. identity_type: ktp | student_card | kia | other.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Rina Wulandari\",\n  \"email\": \"rina@contoh.test\",\n  \"phone\": \"081298765432\",\n  \"address\": null,\n  \"identity_type\": \"student_card\",\n  \"password\": \"sandiRina123\",\n  \"password_confirmation\": \"sandiRina123\",\n  \"identity_confirmed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         },
         {
           "name": "POST /logout",
@@ -1107,10 +1192,10 @@
                 "members"
               ]
             },
-            "description": "Akses: Role: admin,librarian",
+            "description": "Akses: Role: admin,librarian identity_type wajib (jenis kartu yang dilihat petugas); anggota langsung terverifikasi.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Rina Wulandari\",\n  \"email\": \"rina@omahwacan.test\",\n  \"password\": \"sandiRina123\",\n  \"password_confirmation\": \"sandiRina123\",\n  \"phone\": \"081298765432\",\n  \"address\": \"Jl. Kenanga No. 8\"\n}",
+              "raw": "{\n  \"name\": \"Rina Wulandari\",\n  \"email\": \"rina@omahwacan.test\",\n  \"password\": \"sandiRina123\",\n  \"password_confirmation\": \"sandiRina123\",\n  \"phone\": \"081298765432\",\n  \"address\": \"Jl. Kenanga No. 8\",\n  \"identity_type\": \"ktp\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1230,6 +1315,44 @@
               ]
             },
             "description": "Akses: Role: admin,librarian"
+          }
+        },
+        {
+          "name": "PUT /members/{{member_id}}/verify-identity",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/members/{{member_id}}/verify-identity",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "members",
+                "{{member_id}}",
+                "verify-identity"
+              ]
+            },
+            "description": "Akses: Role: admin,librarian. Petugas sudah mencocokkan kartu identitas di meja. Sekali saja: kedua kali IDENTITY_ALREADY_VERIFIED (409).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identity_type\": \"ktp\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {

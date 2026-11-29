@@ -3,16 +3,13 @@ import { ref, watch, onMounted } from 'vue'
 import { RouterView, RouterLink, useRoute } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
+import MainNav from '@/components/MainNav.vue'
 import * as fineService from '@/services/fineService'
+import { formatRupiah } from '@/utils/formatRupiah'
+import { memberNav, bottomItems } from '@/utils/navigation'
 
 const route = useRoute()
 const totalUnpaid = ref(0)
-const nav = [
-  { to: '/member/catalog', icon: 'bi-book', label: 'Katalog' },
-  { to: '/member/loans', icon: 'bi-journal-check', label: 'Pesanan' },
-  { to: '/member/fines', icon: 'bi-cash-coin', label: 'Denda' },
-  { to: '/member/profile', icon: 'bi-person', label: 'Profil' },
-]
 
 async function loadFines() {
   try {
@@ -27,25 +24,55 @@ watch(() => route.path, loadFines)
 
 <template>
   <div class="d-flex flex-column min-vh-100">
-    <TopBar>
-      <nav class="d-none d-md-flex gap-3 ms-4">
-        <RouterLink v-for="n in nav" :key="n.to" :to="n.to" active-class="fw-bold">{{
-          n.label
-        }}</RouterLink>
-      </nav>
+    <TopBar contained>
+      <MainNav :items="memberNav" label="Navigasi anggota" />
     </TopBar>
-    <div
-      v-if="totalUnpaid > 0"
-      class="py-2 px-3 text-center"
-      style="background: #fff3cd; color: #664d03"
-      role="alert"
-    >
-      <i class="bi bi-exclamation-triangle me-1"></i>
-      Lunasi denda di meja petugas untuk bisa memesan lagi.
+
+    <!-- Memesan ditolak selama ada denda, jadi ini harus terlihat sebelum mencoba. -->
+    <div v-if="totalUnpaid > 0 && route.path !== '/member/fines'" class="ow-finebar" role="status">
+      <div class="container ow-finebar__inner">
+        <span>
+          Ada denda <strong>{{ formatRupiah(totalUnpaid) }}</strong> yang belum dibayar. Lunasi di
+          meja petugas supaya bisa memesan lagi.
+        </span>
+        <RouterLink to="/member/fines">Lihat rincian</RouterLink>
+      </div>
     </div>
-    <main class="container py-4 flex-grow-1" style="padding-bottom: 5rem !important">
+
+    <main class="container ow-member-main flex-grow-1">
       <RouterView />
     </main>
-    <BottomNav :items="nav" />
+    <BottomNav :items="bottomItems(memberNav)" />
   </div>
 </template>
+
+<style scoped>
+.ow-finebar {
+  background: #f4eadf;
+  border-bottom: 1px solid #e3d2bf;
+  color: #5c3b1c;
+  font-size: 0.925rem;
+}
+.ow-finebar__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding-block: 0.7rem;
+}
+.ow-finebar a {
+  color: #5c3b1c;
+  font-weight: 600;
+}
+.ow-member-main {
+  padding-top: 2rem;
+  padding-bottom: 6rem;
+}
+@media (min-width: 768px) {
+  .ow-member-main {
+    padding-top: 2.5rem;
+    padding-bottom: 4rem;
+  }
+}
+</style>

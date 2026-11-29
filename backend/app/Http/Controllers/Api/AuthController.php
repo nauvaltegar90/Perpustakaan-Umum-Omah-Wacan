@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\LoginRequest;
+use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Member;
 use App\Models\User;
+use App\Services\MemberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -37,14 +39,30 @@ class AuthController extends Controller
             }
         }
 
-        // D-01: staf 12 jam, anggota 30 hari.
+        return response()->json($this->session($user));
+    }
+
+    /**
+     * Daftar mandiri: akun anggota langsung aktif dan langsung masuk, tetapi
+     * kartu identitas belum terverifikasi sampai dicek petugas di meja.
+     */
+    public function register(RegisterRequest $request, MemberService $members)
+    {
+        $member = $members->register($request->validated());
+
+        return response()->json($this->session($member->user), 201);
+    }
+
+    /** D-01: token staf 12 jam, anggota 30 hari. */
+    private function session(User $user): array
+    {
         $expiresAt = $user->isStaff() ? now()->addHours(12) : now()->addDays(30);
         $token = $user->createToken('api', ['*'], $expiresAt);
 
-        return response()->json([
+        return [
             'token' => $token->plainTextToken,
             'user' => new UserResource($user->loadMissing('member')),
-        ]);
+        ];
     }
 
     public function logout(Request $request)

@@ -18,6 +18,7 @@ class LoanService
     public function __construct(
         private SettingService $settings,
         private FineService $fines,
+        private MemberService $members,
     ) {}
 
     // ------------------------------------------------------------ pemesanan
@@ -78,10 +79,13 @@ class LoanService
 
     // ------------------------------------------------------------ penyerahan
 
-    /** BR-08 sampai BR-12. */
-    public function handover(Loan $loan, User $staff): Loan
+    /**
+     * BR-08 sampai BR-12. Anggota yang daftar sendiri belum terverifikasi: buku baru
+     * boleh diserahkan setelah petugas mencocokkan kartu identitas ($identityType).
+     */
+    public function handover(Loan $loan, User $staff, ?string $identityType = null): Loan
     {
-        return DB::transaction(function () use ($loan, $staff) {
+        return DB::transaction(function () use ($loan, $staff, $identityType) {
             $loan = $this->lockLoan($loan);
             $this->guardStatus($loan, [Loan::STATUS_RESERVED]);
 
@@ -91,6 +95,19 @@ class LoanService
                     'Pesanan sudah melewati batas ambil dan akan dikadaluarsakan.',
                     409,
                 );
+            }
+
+            $member = Member::whereKey($loan->member_id)->lockForUpdate()->firstOrFail();
+
+            if (! $member->isIdentityVerified()) {
+                if ($identityType === null) {
+                    throw new BusinessRuleException(
+                        'IDENTITY_CHECK_REQUIRED',
+                        'Cocokkan kartu identitas anggota sebelum menyerahkan buku.',
+                    );
+                }
+
+                $this->members->markVerified($member, $identityType, $staff);
             }
 
             $loan->update([

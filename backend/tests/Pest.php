@@ -41,6 +41,8 @@ function makeMember(array $userAttributes = [], array $memberAttributes = []): M
     return $user->member()->create(array_merge([
         'member_number' => 'AGT-'.Str::upper(Str::random(6)),
         'status' => 'active',
+        'identity_type' => 'ktp',
+        'identity_verified_at' => now(), // anggota buatan petugas; daftar mandiri menimpanya dengan null
     ], $memberAttributes));
 }
 
@@ -160,6 +162,7 @@ function memberPayload(array $overrides = []): array
         'password_confirmation' => 'sandiRina123',
         'phone' => '081298765432',
         'address' => 'Jl. Kenanga No. 8',
+        'identity_type' => 'ktp',
     ], $overrides);
 }
 

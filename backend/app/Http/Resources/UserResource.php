@@ -21,6 +21,8 @@ class UserResource extends JsonResource
                 'phone' => $this->member->phone,
                 'address' => $this->member->address,
                 'status' => $this->member->status,
+                'identity_type' => $this->member->identity_type,
+                'identity_verified' => $this->member->isIdentityVerified(),
             ] : null,
         ];
     }

@@ -1,13 +1,14 @@
 // Label & warna status (Bagian 14.3). Nilai mentah API tidak pernah tampil ke pengguna.
 const S = (label, color, bg) => ({ label, color, bg })
 
+// Warna mengikuti palet Omah Wacan: tarum, daun, bata, dan abu kertas.
 export const loanStatus = {
-  reserved: S('Dipesan', '#2F6FB3', '#E6F0FA'),
-  borrowed: S('Dipinjam', '#2E7D4F', '#E6F4EA'),
-  late: S('Terlambat', '#B3392F', '#FBE9E7'),
-  returned: S('Selesai', '#1F5C4A', '#E3F1EA'),
-  expired: S('Kadaluarsa', '#6B6B66', '#EEEDE8'),
-  cancelled: S('Dibatalkan', '#6B6B66', '#EEEDE8'),
+  reserved: S('Dipesan', '#23346A', '#E4E8F2'),
+  borrowed: S('Dipinjam', '#2F6B3F', '#E3EEE5'),
+  late: S('Terlambat', '#A23A2A', '#F5E3DF'),
+  returned: S('Selesai', '#4A524F', '#E7E9E4'),
+  expired: S('Kadaluarsa', '#4A524F', '#E7E9E4'),
+  cancelled: S('Dibatalkan', '#4A524F', '#E7E9E4'),
 }
 export const conditionStatus = {
   good: S('Baik', '#2E7D4F', '#E6F4EA'),
@@ -32,6 +33,18 @@ export const activeStatus = {
   active: S('Aktif', '#2E7D4F', '#E6F4EA'),
   inactive: S('Nonaktif', '#6B6B66', '#EEEDE8'),
 }
+// Kartu identitas yang diterima (atas nama sendiri). Nomor kartunya tidak pernah disimpan.
+export const identityTypes = {
+  ktp: 'KTP',
+  student_card: 'Kartu pelajar / NISN',
+  kia: 'KIA (Kartu Identitas Anak)',
+  other: 'Lainnya (paspor atau SIM)',
+}
+export const identityOptions = Object.entries(identityTypes).map(([value, label]) => ({
+  value,
+  label,
+}))
+
 export const settlementLabels = {
   paid: 'Dibayar',
   replaced: 'Diganti buku',
@@ -65,6 +78,8 @@ const errorMessages = {
   OUT_OF_PRINT: 'Buku ini tidak diterbitkan lagi sehingga tidak bisa diganti.',
   INVALID_STOCK: 'Stok tidak boleh kurang dari jumlah yang sedang dipinjam.',
   ACCOUNT_INACTIVE: 'Akun Anda dinonaktifkan. Hubungi petugas perpustakaan.',
+  IDENTITY_CHECK_REQUIRED: 'Cocokkan kartu identitas anggota sebelum menyerahkan buku.',
+  IDENTITY_ALREADY_VERIFIED: 'Identitas anggota ini sudah diverifikasi.',
 }
 
 export function errorText(err, fallback = 'Terjadi gangguan. Coba lagi.') {

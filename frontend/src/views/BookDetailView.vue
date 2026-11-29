@@ -17,7 +17,7 @@ const auth = useAuthStore()
 const book = ref(null)
 const loading = ref(true)
 const error = ref('')
-const back = computed(() => (route.path.startsWith('/member') ? '/member/catalog' : '/'))
+const back = computed(() => (route.path.startsWith('/member') ? '/member/catalog' : '/catalog'))
 
 async function load() {
   loading.value = true

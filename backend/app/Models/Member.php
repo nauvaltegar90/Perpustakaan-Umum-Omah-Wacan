@@ -16,11 +16,32 @@ class Member extends Model
 
     public const STATUS_INACTIVE = 'inactive';
 
-    protected $fillable = ['user_id', 'member_number', 'phone', 'address', 'status'];
+    /** Jenis kartu identitas yang diterima; nomornya tidak disimpan. */
+    public const IDENTITY_TYPES = ['ktp', 'student_card', 'kia', 'other'];
+
+    protected $fillable = [
+        'user_id', 'member_number', 'phone', 'address', 'status',
+        'identity_type', 'identity_verified_at', 'identity_verified_by',
+    ];
+
+    protected function casts(): array
+    {
+        return ['identity_verified_at' => 'datetime'];
+    }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function identityVerifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'identity_verified_by');
+    }
+
+    public function isIdentityVerified(): bool
+    {
+        return $this->identity_verified_at !== null;
     }
 
     public function loans(): HasMany

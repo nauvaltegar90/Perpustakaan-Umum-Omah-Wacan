@@ -17,7 +17,15 @@ class MemberFactory extends Factory
             'phone' => fake()->numerify('08##########'),
             'address' => fake()->address(),
             'status' => Member::STATUS_ACTIVE,
+            'identity_type' => 'ktp',
+            'identity_verified_at' => now(),
         ];
+    }
+
+    /** Seperti anggota yang daftar sendiri dan belum dicek kartu identitasnya. */
+    public function unverified(): static
+    {
+        return $this->state(fn () => ['identity_verified_at' => null]);
     }
 
     public function inactive(): static
