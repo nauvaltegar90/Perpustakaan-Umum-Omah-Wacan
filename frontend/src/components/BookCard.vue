@@ -69,11 +69,21 @@ const categoryName = computed(() => (props.book.category?.name ?? '').replace(/^
   border: 1px solid var(--ow-line);
   border-radius: 12px;
   overflow: hidden;
-  transition: border-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
 }
+/* Seluruh kartu (sampul + keterangan) terangkat bersama saat disorot atau dipilih keyboard. */
 .ow-book:hover,
 .ow-book:focus-within {
   border-color: var(--ow-tarum);
+  transform: translateY(-4px);
+  box-shadow: 0 18px 32px -18px rgba(26, 68, 52, 0.45);
+}
+.ow-book:active {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -8px rgba(26, 68, 52, 0.4);
 }
 
 /* ---------- Sampul ---------- */
@@ -96,7 +106,7 @@ const categoryName = computed(() => (props.book.category?.name ?? '').replace(/^
 }
 .ow-book__cover .bi {
   font-size: 2.25rem;
-  color: rgba(35, 52, 106, 0.22);
+  color: rgba(36, 91, 69, 0.22);
 }
 
 /* ---------- Isi ---------- */
@@ -228,6 +238,9 @@ const categoryName = computed(() => (props.book.category?.name ?? '').replace(/^
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .ow-book:hover,
+  .ow-book:focus-within,
+  .ow-book:active,
   .ow-book:hover .ow-book__cover img {
     transform: none;
   }

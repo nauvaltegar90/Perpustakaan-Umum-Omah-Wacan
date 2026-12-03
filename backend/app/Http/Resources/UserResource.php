@@ -14,6 +14,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->role,
+            'email_verified' => $this->hasVerifiedEmail(),
             // null bila role bukan member (Modul Bagian 10.4).
             'member' => $this->member ? [
                 'id' => $this->member->id,

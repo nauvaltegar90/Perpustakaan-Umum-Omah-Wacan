@@ -5,6 +5,7 @@ import BookCover from './BookCover.vue'
 import StatusBadge from './StatusBadge.vue'
 import LoanTimeline from './LoanTimeline.vue'
 import FineSummary from './FineSummary.vue'
+import PickupCode from './PickupCode.vue'
 import { loanStatusKey } from '@/utils/labels'
 import { formatDate } from '@/utils/formatDate'
 import { formatRupiah } from '@/utils/formatRupiah'
@@ -99,6 +100,11 @@ function itemState(it) {
         </div>
       </li>
     </ul>
+
+    <PickupCode
+      v-if="loan.status === 'reserved' && loan.pickup_code && !countdown.expired"
+      :code="loan.pickup_code"
+    />
 
     <LoanTimeline :loan="loan" class="ow-loan__tl" />
 

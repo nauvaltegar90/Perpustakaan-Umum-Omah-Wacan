@@ -1,50 +1,38 @@
 <script setup>
-// Tanda Omah Wacan: atap rumah (omah) di atas buku terbuka (wacan).
-// inverse: untuk latar tarum (sidebar panel).
+// Tanda Omah Wacan: simbol O-W dari logo (atap rumah di atas buku terbuka) + nama.
+// inverse: untuk latar hijau tema (footer, sidebar panel).
+import mark from '@/assets/logo-mark.png'
+import markLight from '@/assets/logo-mark-light.png'
+
 defineProps({ size: { type: String, default: 'md' }, inverse: Boolean })
 </script>
 
 <template>
   <span class="ow-mark" :class="[`ow-mark--${size}`, { 'is-inverse': inverse }]">
-    <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <path d="M3 12.5 14 4l11 8.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-      <path
-        d="M6.5 14.5v8.2c2.9-1.1 5.3-1.1 7.5.4 2.2-1.5 4.6-1.5 7.5-.4v-8.2c-2.9-1.1-5.3-1.1-7.5.4-2.2-1.5-4.6-1.5-7.5-.4Z"
-        fill="var(--mark-book)"
-      />
-      <path d="M14 15v8" stroke="var(--mark-gap)" stroke-width="1.2" />
-    </svg>
+    <img :src="inverse ? markLight : mark" alt="" width="202" height="128" />
     <span class="ow-mark__name">Omah Wacan</span>
   </span>
 </template>
 
 <style scoped>
 .ow-mark {
-  --mark-book: var(--ow-soga);
-  --mark-gap: var(--ow-paper);
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--ow-tarum);
+  gap: 0.55rem;
 }
-.ow-mark svg {
-  width: 1.6em;
-  height: 1.6em;
+.ow-mark img {
+  height: 1.75em;
+  width: auto;
   flex: none;
 }
 .ow-mark__name {
   font-family: var(--ow-font-display);
   font-weight: 650;
   letter-spacing: -0.015em;
-  color: var(--ow-ink);
-}
-.ow-mark.is-inverse {
-  --mark-book: #c58f57;
-  --mark-gap: var(--ow-tarum);
-  color: #f4f5f1;
+  color: var(--ow-tarum-dark);
 }
 .ow-mark.is-inverse .ow-mark__name {
-  color: #f4f5f1;
+  color: #f7f4ec;
 }
 .ow-mark--md {
   font-size: 1.2rem;

@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookController;
+use App\Http\Controllers\Api\CaptchaController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\FineController;
 use App\Http\Controllers\Api\LibrarianController;
 use App\Http\Controllers\Api\LibraryInfoController;
@@ -12,6 +14,7 @@ use App\Http\Controllers\Api\LoanItemController;
 use App\Http\Controllers\Api\MemberController;
 use App\Http\Controllers\Api\MyController;
 use App\Http\Controllers\Api\SettingController;
+use App\Http\Controllers\Api\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
 /* Pengelompokan dari terbuka ke paling terbatas (Modul Bagian 11.6). */
@@ -19,6 +22,13 @@ use Illuminate\Support\Facades\Route;
 // 1. Publik
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
+Route::get('/captcha', [CaptchaController::class, 'show'])->middleware('throttle:captcha');
+// Tahap kedua login admin: dibuktikan dengan tiket dari /login, bukan token.
+Route::middleware('throttle:two-factor')->prefix('two-factor')->name('two-factor.')->group(function () {
+    Route::post('/challenge', [TwoFactorController::class, 'challenge'])->name('challenge');
+    Route::post('/setup', [TwoFactorController::class, 'setup'])->name('setup');
+    Route::post('/setup/confirm', [TwoFactorController::class, 'confirm'])->name('confirm');
+});
 Route::get('/books', [BookController::class, 'index']);
 Route::get('/books/{book}', [BookController::class, 'show']);
 Route::get('/books/{book}/cover', [BookController::class, 'cover']);
@@ -35,8 +45,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/loans/{loan}', [LoanController::class, 'show']);
     Route::put('/loans/{loan}/cancel', [LoanController::class, 'cancel']);
 
-    // 3. Anggota
-    Route::middleware(['role:member', 'member.active'])->group(function () {
+    // Verifikasi email anggota daftar mandiri (OTP). Terbuka sebelum email terverifikasi.
+    Route::middleware(['role:member', 'throttle:email-otp'])->prefix('email/verification')->group(function () {
+        Route::post('/send', [EmailVerificationController::class, 'send']);
+        Route::post('/verify', [EmailVerificationController::class, 'verify']);
+    });
+
+    // 3. Anggota (email wajib sudah terverifikasi)
+    Route::middleware(['role:member', 'member.active', 'email.verified'])->group(function () {
         Route::put('/me/profile', [AuthController::class, 'updateProfile']);
 
         Route::post('/loans', [LoanController::class, 'store']);

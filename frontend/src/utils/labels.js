@@ -80,6 +80,12 @@ const errorMessages = {
   ACCOUNT_INACTIVE: 'Akun Anda dinonaktifkan. Hubungi petugas perpustakaan.',
   IDENTITY_CHECK_REQUIRED: 'Cocokkan kartu identitas anggota sebelum menyerahkan buku.',
   IDENTITY_ALREADY_VERIFIED: 'Identitas anggota ini sudah diverifikasi.',
+  PICKUP_CODE_REQUIRED: 'Masukkan kode pengambilan dari anggota sebelum menyerahkan buku.',
+  PICKUP_CODE_INVALID:
+    'Kode pengambilan tidak cocok dengan pesanan ini. Periksa lagi kode yang ditunjukkan anggota.',
+  EMAIL_NOT_VERIFIED: 'Verifikasi email Anda dulu dengan kode yang kami kirim.',
+  TWO_FACTOR_TICKET_EXPIRED: 'Waktu verifikasi sudah habis. Silakan masuk lagi dari awal.',
+  TWO_FACTOR_TOO_MANY_ATTEMPTS: 'Terlalu banyak kode salah. Silakan masuk lagi dari awal.',
 }
 
 export function errorText(err, fallback = 'Terjadi gangguan. Coba lagi.') {

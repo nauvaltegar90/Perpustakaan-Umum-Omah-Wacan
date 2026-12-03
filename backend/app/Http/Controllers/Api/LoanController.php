@@ -63,7 +63,13 @@ class LoanController extends Controller
     public function handover(HandoverLoanRequest $request, Loan $loan)
     {
         return new LoanResource(
-            $this->loans->handover($loan, $request->user(), $request->identityType())
+            $this->loans->handover(
+                $loan,
+                $request->user(),
+                $request->identityType(),
+                $request->pickupCode(),
+                $request->pickupCodeSkipped(),
+            )
         );
     }
 

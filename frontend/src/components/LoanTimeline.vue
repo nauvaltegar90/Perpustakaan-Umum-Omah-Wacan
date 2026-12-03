@@ -39,7 +39,9 @@ const steps = computed(() => {
       key: 'borrowed',
       label: 'Diambil',
       when: formatDate(l.borrowed_at),
-      by: l.handed_over_by?.name ? `Diserahkan ${l.handed_over_by.name}` : '',
+      by: l.handed_over_by?.name
+        ? `Diserahkan ${l.handed_over_by.name}${l.pickup_method === 'account' ? ', tanpa kode (dicek lewat akun)' : ''}`
+        : '',
       state: 'done',
     })
   } else {

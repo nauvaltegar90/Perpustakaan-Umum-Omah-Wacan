@@ -38,16 +38,16 @@ test('S-18c an inactive member cannot log in', function () {
         ->assertJsonPath('code', 'ACCOUNT_INACTIVE');
 });
 
-test('the sixth login attempt within a minute is throttled with 429', function () {
+test('the fifth wrong password locks the account with 429', function () {
     makeMember(['email' => 'budi@omahwacan.test']);
 
-    foreach (range(1, 5) as $attempt) {
+    foreach (range(1, 4) as $attempt) {
         $this->postJson('/api/login', ['email' => 'budi@omahwacan.test', 'password' => 'salah'])
             ->assertUnprocessable();
     }
 
     $this->postJson('/api/login', ['email' => 'budi@omahwacan.test', 'password' => 'salah'])
-        ->assertStatus(429);
+        ->assertStatus(429)->assertJsonPath('code', 'LOGIN_LOCKED');
 });
 
 test('logout deletes only the token in use', function () {

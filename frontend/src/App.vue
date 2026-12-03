@@ -16,6 +16,8 @@ setApiHandlers({
     router.push({ name: 'login' })
   },
   onForbidden: () => router.push({ name: 'forbidden' }),
+  // Misalnya menekan "Pesan" di katalog publik sebelum email diverifikasi.
+  onEmailUnverified: () => router.push({ name: 'verify-email' }),
   onToast: (type, message) => ui.pushToast(type, message),
 })
 </script>
