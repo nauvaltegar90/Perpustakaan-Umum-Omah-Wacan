@@ -249,7 +249,7 @@ onMounted(async () => {
 .ow-search__input:focus {
   outline: none;
   border-color: var(--ow-tarum);
-  box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
+  box-shadow: 0 0 0 3px rgba(36, 91, 69, 0.16);
 }
 /* ---------- Pil jenis buku ---------- */
 .ow-pills {

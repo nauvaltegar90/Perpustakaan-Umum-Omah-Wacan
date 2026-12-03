@@ -36,6 +36,13 @@ const routes = [
     meta: { guestOnly: true },
   },
   {
+    // Anggota daftar mandiri memasukkan OTP dari email sebelum area anggota terbuka.
+    path: '/verifikasi-email',
+    name: 'verify-email',
+    component: () => import('@/views/VerifyEmailView.vue'),
+    meta: { requiresAuth: true, roles: ['member'] },
+  },
+  {
     path: '/member',
     component: () => import('@/layouts/MemberLayout.vue'),
     meta: { requiresAuth: true, roles: ['member'] },
@@ -173,6 +180,11 @@ router.beforeEach(async (to) => {
   if (roleRules.length && !roleRules.every((roles) => roles.includes(auth.role))) {
     return { name: 'forbidden' }
   }
+
+  // Email belum diverifikasi: seluruh area anggota dialihkan ke halaman OTP, dan sebaliknya.
+  const inMemberArea = to.path === '/member' || to.path.startsWith('/member/')
+  if (inMemberArea && auth.needsEmailVerification) return { name: 'verify-email' }
+  if (to.name === 'verify-email' && !auth.needsEmailVerification) return { name: 'member-home' }
 })
 
 export default router

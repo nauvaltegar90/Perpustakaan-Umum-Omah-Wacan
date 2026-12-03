@@ -34,14 +34,63 @@ class Loan extends Model
         'items.fines.loanItem',
     ];
 
+    /** Huruf kode pengambilan: tanpa 0/O dan 1/I agar tidak tertukar saat disebutkan. */
+    public const PICKUP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    public const PICKUP_BY_CODE = 'code';
+
+    public const PICKUP_BY_ACCOUNT = 'account';
+
     protected $fillable = [
         'member_id', 'handed_over_by', 'reserved_at', 'pickup_deadline',
         'borrowed_at', 'due_date', 'completed_at', 'status',
+        'pickup_code', 'pickup_method',
     ];
+
+    /** Kode hanya ditampilkan ke pemilik pesanan lewat LoanResource, tidak pernah lewat toArray(). */
+    protected $hidden = ['pickup_code'];
+
+    protected static function booted(): void
+    {
+        // Setiap pesanan baru (termasuk dari seeder dan tes) langsung mendapat kode.
+        static::creating(function (Loan $loan) {
+            if ($loan->status === self::STATUS_RESERVED && blank($loan->pickup_code)) {
+                $loan->pickup_code = self::newPickupCode();
+            }
+        });
+    }
+
+    /** Contoh: OW-7K3P. 32^4 = 1.048.576 kemungkinan, berlaku hanya untuk satu pesanan. */
+    public static function newPickupCode(): string
+    {
+        $code = '';
+        for ($i = 0; $i < 4; $i++) {
+            $code .= self::PICKUP_ALPHABET[random_int(0, strlen(self::PICKUP_ALPHABET) - 1)];
+        }
+
+        return 'OW-'.$code;
+    }
+
+    /** "ow 7k3p", "OW7K3P", dan "7k3p" semuanya menjadi "7K3P". */
+    public static function normalizePickupCode(?string $code): string
+    {
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $code));
+
+        return strlen($code) === 6 && str_starts_with($code, 'OW') ? substr($code, 2) : $code;
+    }
+
+    public function pickupCodeMatches(?string $given): bool
+    {
+        $expected = self::normalizePickupCode($this->pickup_code);
+        $given = self::normalizePickupCode($given);
+
+        return $expected !== '' && $given !== '' && hash_equals($expected, $given);
+    }
 
     protected function casts(): array
     {
         return [
+            'pickup_code' => 'encrypted',
             'reserved_at' => 'datetime',
             'pickup_deadline' => 'datetime',
             'borrowed_at' => 'date',

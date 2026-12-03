@@ -46,6 +46,14 @@
     {
       "key": "member_id",
       "value": "1"
+    },
+    {
+      "key": "captcha_id",
+      "value": ""
+    },
+    {
+      "key": "two_factor_ticket",
+      "value": ""
     }
   ],
   "item": [
@@ -834,10 +842,10 @@
                 "handover"
               ]
             },
-            "description": "Akses: Role: admin,librarian. Body hanya untuk anggota yang belum terverifikasi (daftar mandiri): tanpa identity_type + identity_checked:true ditolak IDENTITY_CHECK_REQUIRED (422). Anggota terverifikasi: body boleh kosong.",
+            "description": "Akses: Role: admin,librarian. Wajib pickup_code (kode di halaman pesanan anggota, contoh OW-7K3P) atau pickup_code_skipped:true bila anggota tidak membawa kode dan petugas sudah mengecek lewat akun anggota. Tanpa kode: PICKUP_CODE_REQUIRED (422); kode salah: PICKUP_CODE_INVALID (422). identity_type + identity_checked:true hanya untuk anggota yang belum terverifikasi (daftar mandiri); tanpa itu IDENTITY_CHECK_REQUIRED (422). Anggota terverifikasi: hapus kedua field identitas.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"identity_type\": \"ktp\",\n  \"identity_checked\": true\n}",
+              "raw": "{\n  \"pickup_code\": \"OW-7K3P\",\n  \"identity_type\": \"ktp\",\n  \"identity_checked\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -919,6 +927,50 @@
       "name": "Akun",
       "item": [
         {
+          "name": "GET /captcha",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/captcha",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "captcha"
+              ]
+            },
+            "description": "Akses: Publik (tanpa token), maks. 30 per menit per IP. Driver recaptcha (default): balasan {data: {driver: \"recaptcha\"}}; token didapat dari kotak centang Google di browser, jadi untuk uji lewat Postman set CAPTCHA_DRIVER=math di backend/.env lalu php artisan config:clear. Driver math: balasan {data: {driver: \"math\", captcha_id, image, expires_in}}. image = gambar SVG soal hitung (data URI); buka tab Visualize untuk melihatnya. Jawaban tidak pernah dikirim. Soal berlaku 5 menit dan hanya untuk SATU kali POST /login atau /register (benar atau salah, soal hangus). captcha_id tersimpan otomatis ke variabel {{captcha_id}}.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Simpan id soal dan tampilkan gambarnya di tab Visualize",
+                  "const d = pm.response.json().data;",
+                  "if (d.driver === 'math') {",
+                  "  pm.collectionVariables.set('captcha_id', d.captcha_id);",
+                  "  pm.visualizer.set(`<p>Hitung lalu isi captcha_answer:</p><img src=\"${d.image}\" width=\"330\">`);",
+                  "} else {",
+                  "  pm.visualizer.set('<p>Server memakai reCAPTCHA. Token hanya bisa didapat dari browser. Untuk uji Postman, set CAPTCHA_DRIVER=math di backend/.env lalu php artisan config:clear.</p>');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "POST /login",
           "request": {
             "method": "POST",
@@ -942,13 +994,13 @@
                 "login"
               ]
             },
-            "description": "Akses: Publik (tanpa token)",
+            "description": "Akses: Publik (tanpa token). Wajib CAPTCHA. Driver math: jalankan GET /captcha dulu, lalu isi captcha_answer dengan hasil hitungan di gambar. Driver recaptcha: captcha_answer = token reCAPTCHA dari browser (tidak bisa dibuat di Postman; lihat keterangan GET /captcha). Admin: balasan berisi two_factor (mode challenge/setup + ticket), bukan token; ticket tersimpan otomatis ke {{two_factor_ticket}}, lanjutkan ke POST /two-factor/challenge (atau /two-factor/setup bila mode setup). Sandi salah: 422 dengan attempts_left; setiap 5 sandi salah untuk satu email, akun dikunci 1/5/15/30 menit: 429 LOGIN_LOCKED dengan retry_after (detik), sandi benar pun ditolak selama terkunci.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"budi@omahwacan.test\",\n  \"password\": \"password123\"\n}",
+              "raw": "{\n  \"email\": \"budi@omahwacan.test\",\n  \"password\": \"password123\",\n  \"captcha_id\": \"{{captcha_id}}\",\n  \"captcha_answer\": \"ISI_JAWABAN\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -962,9 +1014,108 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Simpan token otomatis untuk seluruh permintaan berikutnya",
-                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                  "// Simpan token otomatis untuk seluruh permintaan berikutnya.",
+                  "// Admin belum mendapat token: simpan tiket 2FA untuk langkah berikutnya.",
+                  "const j = pm.response.json();",
+                  "if (j.two_factor) pm.collectionVariables.set('two_factor_ticket', j.two_factor.ticket);",
+                  "else pm.collectionVariables.set('token', j.token);"
                 ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /two-factor/challenge",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/two-factor/challenge",
+              "host": ["{{base_url}}"],
+              "path": ["api", "two-factor", "challenge"]
+            },
+            "description": "Akses: Publik, dibuktikan dengan ticket dari POST /login admin (berlaku 10 menit, sekali pakai). Isi code dengan 6 digit dari aplikasi authenticator, atau ganti dengan \"recovery_code\": \"XXXX-XXXX\". Kode salah: TWO_FACTOR_CODE_INVALID (422, attempts_left); 5 kali salah: TWO_FACTOR_TOO_MANY_ATTEMPTS (429); tiket habis: TWO_FACTOR_TICKET_EXPIRED. Kode yang sama tidak bisa dipakai untuk dua login.",
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket\": \"{{two_factor_ticket}}\",\n  \"code\": \"123456\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().token);"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /two-factor/setup",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/two-factor/setup",
+              "host": ["{{base_url}}"],
+              "path": ["api", "two-factor", "setup"]
+            },
+            "description": "Akses: Publik, ticket dari POST /login admin yang belum mengaktifkan 2FA (mode setup). Balasan {data: {qr, secret, account, issuer}}: buka tab Visualize lalu pindai QR dengan aplikasi authenticator.",
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket\": \"{{two_factor_ticket}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "if (d) pm.visualizer.set(`<p>Pindai dengan aplikasi authenticator:</p><img src=\"${d.qr}\" width=\"240\"><p>Atau ketik: <code>${d.secret}</code></p>`);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /two-factor/setup/confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/two-factor/setup/confirm",
+              "host": ["{{base_url}}"],
+              "path": ["api", "two-factor", "setup", "confirm"]
+            },
+            "description": "Akses: Publik, ticket yang sama dengan /two-factor/setup. code = 6 digit pertama dari aplikasi. Benar: 2FA aktif, balasan {token, user, recovery_codes} (8 kode cadangan, hanya ditampilkan sekali).",
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket\": \"{{two_factor_ticket}}\",\n  \"code\": \"123456\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().token);"]
               }
             }
           ]
@@ -993,19 +1144,64 @@
                 "register"
               ]
             },
-            "description": "Akses: Publik (tanpa token). Daftar mandiri, maks. 5 per menit per IP. Balasan 201 {token, user} seperti login. Akun langsung aktif, tetapi identity_verified=false sampai petugas mencocokkan kartu identitas. identity_type: ktp | student_card | kia | other.",
+            "description": "Akses: Publik (tanpa token). Daftar mandiri, maks. 5 per menit per IP. Balasan 201 {token, user} seperti login. Akun langsung aktif, tetapi identity_verified=false sampai petugas mencocokkan kartu identitas. identity_type: ktp | student_card | kia | other. Wajib CAPTCHA, sama seperti POST /login. Email harus asli: kode OTP 6 digit dikirim ke sana, dan area anggota terkunci (403 EMAIL_NOT_VERIFIED) sampai kode dimasukkan lewat POST /email/verification/verify. Token tersimpan otomatis.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Rina Wulandari\",\n  \"email\": \"rina@contoh.test\",\n  \"phone\": \"081298765432\",\n  \"address\": null,\n  \"identity_type\": \"student_card\",\n  \"password\": \"sandiRina123\",\n  \"password_confirmation\": \"sandiRina123\",\n  \"identity_confirmed\": true\n}",
+              "raw": "{\n  \"name\": \"Rina Wulandari\",\n  \"email\": \"rina@contoh.test\",\n  \"phone\": \"081298765432\",\n  \"address\": null,\n  \"identity_type\": \"student_card\",\n  \"password\": \"sandiRina123\",\n  \"password_confirmation\": \"sandiRina123\",\n  \"identity_confirmed\": true,\n  \"captcha_id\": \"{{captcha_id}}\",\n  \"captcha_answer\": \"ISI_JAWABAN\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('token', pm.response.json().token);"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /email/verification/verify",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/email/verification/verify",
+              "host": ["{{base_url}}"],
+              "path": ["api", "email", "verification", "verify"]
+            },
+            "description": "Akses: Role member (token dari POST /register). code = 6 digit dari email (berlaku 10 menit). Salah: OTP_INVALID (422, attempts_left); 5 kali salah: OTP_TOO_MANY_ATTEMPTS (429), minta kode baru; kedaluwarsa: OTP_EXPIRED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "POST /email/verification/send",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/email/verification/send",
+              "host": ["{{base_url}}"],
+              "path": ["api", "email", "verification", "send"]
+            },
+            "description": "Akses: Role member yang emailnya belum terverifikasi. Kirim ulang kode (kode lama tidak berlaku). Jeda 60 detik, maks. 5 kali per jam: OTP_RESEND_WAIT (429, retry_after). Sudah terverifikasi: EMAIL_ALREADY_VERIFIED (409)."
           }
         },
         {

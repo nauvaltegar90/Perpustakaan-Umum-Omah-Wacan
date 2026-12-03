@@ -22,11 +22,48 @@ class User extends Authenticatable
     /** role sengaja tidak masuk $fillable: tidak pernah diisi dari input. */
     protected $fillable = ['name', 'email', 'password'];
 
-    protected $hidden = ['password'];
+    protected $hidden = ['password', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed'];
+        return [
+            'password' => 'hashed',
+            'email_verified_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array', // berisi hash, bukan kode asli
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_last_step' => 'integer',
+        ];
+    }
+
+    /**
+     * Akun yang dibuat tanpa menyebut email_verified_at (staf, seeder, anggota yang
+     * didaftarkan petugas) dianggap terverifikasi. Hanya daftar mandiri yang mengisinya
+     * null secara eksplisit lalu harus memasukkan OTP dari email.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (! array_key_exists('email_verified_at', $user->getAttributes())) {
+                $user->email_verified_at = now();
+            }
+        });
+    }
+
+    public function hasVerifiedEmail(): bool
+    {
+        return $this->email_verified_at !== null;
+    }
+
+    /** 2FA wajib untuk admin saja. */
+    public function requiresTwoFactor(): bool
+    {
+        return $this->isAdmin();
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
     }
 
     /** Kolom remember_token tidak ada (autentikasi memakai token Sanctum). */

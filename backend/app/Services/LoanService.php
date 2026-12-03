@@ -82,10 +82,19 @@ class LoanService
     /**
      * BR-08 sampai BR-12. Anggota yang daftar sendiri belum terverifikasi: buku baru
      * boleh diserahkan setelah petugas mencocokkan kartu identitas ($identityType).
+     *
+     * Kode pengambilan: petugas memasukkan kode yang ditunjukkan anggota. Bila anggota
+     * tidak membawanya, petugas boleh melewatinya ($skipPickupCode) setelah mengecek
+     * lewat akun anggota; caranya dicatat di pickup_method beserta handed_over_by.
      */
-    public function handover(Loan $loan, User $staff, ?string $identityType = null): Loan
-    {
-        return DB::transaction(function () use ($loan, $staff, $identityType) {
+    public function handover(
+        Loan $loan,
+        User $staff,
+        ?string $identityType = null,
+        ?string $pickupCode = null,
+        bool $skipPickupCode = false,
+    ): Loan {
+        return DB::transaction(function () use ($loan, $staff, $identityType, $pickupCode, $skipPickupCode) {
             $loan = $this->lockLoan($loan);
             $this->guardStatus($loan, [Loan::STATUS_RESERVED]);
 
@@ -96,6 +105,8 @@ class LoanService
                     409,
                 );
             }
+
+            $pickupMethod = $this->checkPickupCode($loan, $pickupCode, $skipPickupCode);
 
             $member = Member::whereKey($loan->member_id)->lockForUpdate()->firstOrFail();
 
@@ -115,10 +126,35 @@ class LoanService
                 'borrowed_at' => today(),
                 'due_date' => today()->addDays($this->settings->int('loan_days')), // BR-11
                 'handed_over_by' => $staff->id,
+                'pickup_method' => $pickupMethod,
+                'pickup_code' => null, // sudah terpakai; tidak disimpan lebih lama dari perlu
             ]);
 
             return $loan->load(Loan::WITH);
         });
+    }
+
+    private function checkPickupCode(Loan $loan, ?string $pickupCode, bool $skip): string
+    {
+        if ($skip) {
+            return Loan::PICKUP_BY_ACCOUNT;
+        }
+
+        if (blank($pickupCode)) {
+            throw new BusinessRuleException(
+                'PICKUP_CODE_REQUIRED',
+                'Masukkan kode pengambilan dari anggota sebelum menyerahkan buku.',
+            );
+        }
+
+        if (! $loan->pickupCodeMatches($pickupCode)) {
+            throw new BusinessRuleException(
+                'PICKUP_CODE_INVALID',
+                'Kode pengambilan tidak cocok dengan pesanan ini.',
+            );
+        }
+
+        return Loan::PICKUP_BY_CODE;
     }
 
     // ----------------------------------------------------------- pengembalian

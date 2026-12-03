@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import * as libraryInfo from '@/services/libraryInfoService'
 import * as bookService from '@/services/bookService'
 import { useAuthStore } from '@/stores/auth'
+import { homeFor } from '@/router'
 import BookCard from '@/components/BookCard.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { formatRupiah } from '@/utils/formatRupiah'
@@ -67,22 +68,30 @@ const contactRows = computed(() => [
     <!-- 1. Hero -->
     <section class="ow-hero" aria-labelledby="hero-title">
       <div class="ow-hero__text">
-        <h1 id="hero-title" class="ow-hero__title">Omah Wacan</h1>
-        <p class="ow-hero__sub">Perpustakaan umum</p>
+        <p class="ow-hero__eyebrow">
+          <i class="bi bi-leaf-fill" aria-hidden="true"></i>Perpustakaan Umum Omah Wacan
+        </p>
+        <h1 id="hero-title" class="ow-hero__title">Temukan Dunia Lewat Buku</h1>
         <p class="ow-hero__lede">
-          <strong>Omah Wacan</strong> adalah sistem informasi perpustakaan umum yang memudahkan
-          masyarakat dalam menjelajahi koleksi buku, mencari informasi ketersediaan, serta mengakses
-          layanan perpustakaan secara praktis. Temukan bacaan yang sesuai dengan kebutuhan dan
-          nikmati kemudahan layanan perpustakaan dalam satu platform.
+          Jelajahi koleksi pustaka kami, dari referensi akademik hingga bacaan santai, semuanya
+          dalam satu katalog.
         </p>
         <div class="ow-hero__actions">
-          <RouterLink to="/catalog" class="btn ow-btn-paper">
-            <i class="bi bi-search" aria-hidden="true"></i>Jelajahi Katalog
+          <RouterLink to="/catalog" class="btn btn-primary ow-lift ow-hero__cta">
+            Jelajahi Koleksi<i class="bi bi-arrow-right" aria-hidden="true"></i>
           </RouterLink>
-          <template v-if="!auth.isLoggedIn">
-            <RouterLink to="/daftar" class="btn ow-btn-line">Daftar Anggota</RouterLink>
-            <RouterLink to="/login" class="btn ow-btn-line">Login</RouterLink>
-          </template>
+          <RouterLink v-if="!auth.isLoggedIn" to="/daftar" class="btn ow-btn-line ow-lift"
+            >Daftar Anggota</RouterLink
+          >
+          <RouterLink
+            v-else-if="auth.isMember"
+            :to="{ name: 'member-home' }"
+            class="btn ow-btn-line ow-lift"
+            >Area Anggota</RouterLink
+          >
+          <RouterLink v-else :to="homeFor(auth.role)" class="btn ow-btn-line ow-lift"
+            >Buka Panel</RouterLink
+          >
         </div>
       </div>
 
@@ -105,7 +114,7 @@ const contactRows = computed(() => [
 
     <!-- 2. Informasi perpustakaan -->
     <section class="ow-info" aria-labelledby="info-title">
-      <div class="ow-info__about">
+      <div class="ow-info__card ow-info__about">
         <h2 id="info-title" class="ow-h2">Tentang perpustakaan</h2>
         <p>
           Omah Wacan adalah perpustakaan umum dengan koleksi buku umum, pendidikan, referensi, dan
@@ -114,7 +123,7 @@ const contactRows = computed(() => [
         </p>
         <RouterLink to="/about">Selengkapnya tentang Omah Wacan</RouterLink>
       </div>
-      <div class="ow-info__item">
+      <div class="ow-info__card">
         <h3 class="ow-h3"><i class="bi bi-clock" aria-hidden="true"></i>Jam operasional</h3>
         <template v-if="info">
           <p class="ow-info__big">{{ dotted(info.opening_time) }}–{{ dotted(info.closing_time) }}</p>
@@ -123,7 +132,7 @@ const contactRows = computed(() => [
         <p v-else class="ow-info__muted">Jam buka belum bisa dimuat.</p>
         <RouterLink to="/opening-hours">Lihat jam buka</RouterLink>
       </div>
-      <div class="ow-info__item">
+      <div class="ow-info__card">
         <h3 class="ow-h3"><i class="bi bi-geo-alt" aria-hidden="true"></i>Lokasi</h3>
         <p class="ow-info__place">{{ libraryContact.address ?? PENDING }}</p>
         <p class="ow-info__muted">Ambil dan kembalikan buku di meja petugas.</p>
@@ -131,13 +140,15 @@ const contactRows = computed(() => [
     </section>
 
     <!-- 3. Koleksi terbaru -->
-    <section class="ow-section" aria-labelledby="books-title">
+    <section class="ow-section ow-sheet" aria-labelledby="books-title">
       <div class="ow-section__head">
         <div>
           <h2 id="books-title" class="ow-h2">Baru masuk koleksi</h2>
           <p class="ow-section__lede">Buku yang paling akhir ditambahkan ke perpustakaan.</p>
         </div>
-        <RouterLink to="/catalog" class="btn btn-outline-primary">Lihat Semua Buku</RouterLink>
+        <RouterLink to="/catalog" class="btn btn-outline-primary ow-lift"
+          >Lihat Semua Buku</RouterLink
+        >
       </div>
       <LoadingSpinner v-if="booksLoading" />
       <p v-else-if="booksFailed" class="ow-info__muted">
@@ -155,7 +166,7 @@ const contactRows = computed(() => [
     </section>
 
     <!-- 4. Informasi layanan -->
-    <section class="ow-section" aria-labelledby="service-title">
+    <section class="ow-section ow-sheet" aria-labelledby="service-title">
       <h2 id="service-title" class="ow-h2">Cara memakai layanan</h2>
       <div class="ow-steps">
         <article class="ow-steps__col">
@@ -239,71 +250,75 @@ const contactRows = computed(() => [
   gap: 2.5rem;
   align-items: end;
   padding: clamp(2rem, 1.2rem + 3vw, 3.75rem);
-  border-radius: 16px;
-  color: #f1ede4;
-  background-color: var(--ow-tarum-dark);
+  border-radius: 18px;
+  color: var(--ow-ink);
+  background: linear-gradient(135deg, #f7f3eb 0%, var(--ow-cream) 45%, #e9e2d3 100%);
+  border: 1px solid #e3dccd;
   overflow: hidden;
   isolation: isolate;
 }
-/* Motif kawung tipis: empat kelopak di setiap titik, warna soga yang sangat redup. */
+/* Motif kawung sangat tipis di sisi kanan, hijau tema: gema ornamen pada logo. */
 .ow-hero::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23c79a6b' stroke-width='1.1'%3E%3Cellipse cx='28' cy='14' rx='7' ry='12'/%3E%3Cellipse cx='28' cy='42' rx='7' ry='12'/%3E%3Cellipse cx='14' cy='28' rx='12' ry='7'/%3E%3Cellipse cx='42' cy='28' rx='12' ry='7'/%3E%3Ccircle cx='28' cy='28' r='1.6' fill='%23c79a6b'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23245b45' stroke-width='1.1'%3E%3Cellipse cx='28' cy='14' rx='7' ry='12'/%3E%3Cellipse cx='28' cy='42' rx='7' ry='12'/%3E%3Cellipse cx='14' cy='28' rx='12' ry='7'/%3E%3Cellipse cx='42' cy='28' rx='12' ry='7'/%3E%3Ccircle cx='28' cy='28' r='1.6' fill='%23245b45'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 56px 56px;
-  opacity: 0.13;
-  -webkit-mask-image: linear-gradient(100deg, transparent 30%, #000 85%);
-  mask-image: linear-gradient(100deg, transparent 30%, #000 85%);
+  opacity: 0.06;
+  -webkit-mask-image: linear-gradient(100deg, transparent 45%, #000 95%);
+  mask-image: linear-gradient(100deg, transparent 45%, #000 95%);
+}
+.ow-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1.1rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ow-tarum);
 }
 .ow-hero__title {
-  color: #fff;
-  font-size: clamp(2.6rem, 1.6rem + 4.2vw, 4.75rem);
-  line-height: 0.98;
-  letter-spacing: -0.03em;
-  margin: 0;
-}
-.ow-hero__sub {
-  margin: 0.6rem 0 1.4rem;
-  font-family: var(--ow-font-display);
-  font-size: 1.15rem;
-  color: #d9b48c;
+  max-width: 14ch;
+  text-wrap: balance;
+  color: var(--ow-tarum-dark);
+  font-size: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.1rem;
 }
 .ow-hero__lede {
-  max-width: 60ch;
-  margin: 0 0 1.9rem;
-  font-size: 1.05rem;
-  line-height: 1.65;
-  color: rgba(241, 237, 228, 0.86);
-}
-.ow-hero__lede strong {
-  color: #fff;
+  max-width: 48ch;
+  margin: 0 0 2rem;
+  font-size: 1.075rem;
+  line-height: 1.7;
+  color: var(--ow-ink-soft);
 }
 .ow-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.75rem;
 }
-.ow-btn-paper {
-  background: var(--ow-paper);
-  color: var(--ow-tarum-dark);
-  border: 1px solid var(--ow-paper);
-  padding-inline: 1.25rem;
+.ow-hero__actions .btn {
+  min-height: 48px;
+  padding-inline: 1.4rem;
+  border-radius: 8px;
 }
-.ow-btn-paper:hover {
-  background: #fff;
-  color: var(--ow-tarum-dark);
+.ow-hero__cta .bi {
+  margin-left: 0.15rem;
 }
 .ow-btn-line {
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  padding-inline: 1.1rem;
+  color: var(--ow-tarum-dark);
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid #c9c1b0;
 }
 .ow-btn-line:hover {
-  color: #fff;
-  border-color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--ow-tarum-dark);
+  border-color: var(--ow-tarum);
+  background: rgba(255, 255, 255, 0.85);
 }
 .ow-hero__today {
   display: flex;
@@ -311,9 +326,9 @@ const contactRows = computed(() => [
   gap: 0.2rem;
   min-width: 15rem;
   padding: 1.1rem 1.25rem;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid #ddd5c4;
 }
 .ow-today__state {
   display: inline-flex;
@@ -330,21 +345,21 @@ const contactRows = computed(() => [
   background: currentColor;
 }
 .ow-today__state.is-open {
-  color: #8fd19e;
+  color: var(--ow-tarum);
 }
 .ow-today__state.is-closed {
-  color: #e9a091;
+  color: var(--ow-bata);
 }
 .ow-today__hours {
   font-family: var(--ow-font-display);
   font-size: 2rem;
   font-weight: 600;
-  color: #fff;
+  color: var(--ow-tarum-dark);
   font-variant-numeric: lining-nums;
 }
 .ow-today__note {
   font-size: 0.85rem;
-  color: rgba(241, 237, 228, 0.75);
+  color: var(--ow-ink-soft);
   max-width: 22ch;
 }
 
@@ -397,15 +412,21 @@ const contactRows = computed(() => [
 .ow-info {
   display: grid;
   grid-template-columns: 1.6fr 1fr 1fr;
-  margin-top: 2rem;
-  border-block: 1px solid var(--ow-line);
+  gap: 1.25rem;
+  margin-top: 1.5rem;
 }
-.ow-info > * {
-  padding: 1.75rem 1.75rem 1.75rem 0;
+.ow-info__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-line);
+  border-radius: 14px;
+  padding: 1.6rem 1.6rem 1.4rem;
 }
-.ow-info > * + * {
-  padding-left: 1.75rem;
-  border-left: 1px solid var(--ow-line);
+/* Tautan di dasar kartu supaya ketiganya sejajar. */
+.ow-info__card > a {
+  margin-top: auto;
 }
 .ow-info__about p {
   max-width: 58ch;
@@ -425,7 +446,13 @@ const contactRows = computed(() => [
   margin: 0 0 0.25rem;
 }
 
-/* ---------- 3. Buku ---------- */
+/* ---------- Card putih pembungkus bagian (koleksi, cara memakai layanan) ---------- */
+.ow-sheet {
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-line);
+  border-radius: 14px;
+  padding: clamp(1.25rem, 0.9rem + 1.2vw, 2rem);
+}
 .ow-books {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -439,9 +466,10 @@ const contactRows = computed(() => [
   gap: 1.5rem;
   margin-top: 1.25rem;
 }
+/* Kolom langkah berada di dalam card putih, jadi diberi latar krem agar tidak putih di atas putih. */
 .ow-steps__col {
-  background: var(--ow-surface);
-  border: 1px solid var(--ow-line);
+  background: #f8f5ee;
+  border: 1px solid #e6e0d3;
   border-top: 3px solid var(--ow-tarum);
   border-radius: 10px;
   padding: 1.4rem 1.4rem 1.25rem;
@@ -537,11 +565,6 @@ const contactRows = computed(() => [
   }
   .ow-info__about {
     grid-column: 1 / -1;
-    border-bottom: 1px solid var(--ow-line);
-  }
-  .ow-info > :nth-child(2) {
-    padding-left: 0;
-    border-left: 0;
   }
   .ow-steps,
   .ow-extra {
@@ -554,17 +577,10 @@ const contactRows = computed(() => [
   }
   .ow-info {
     grid-template-columns: 1fr;
+    gap: 1rem;
   }
-  .ow-info > * {
-    padding: 1.25rem 0;
-  }
-  .ow-info > * + * {
-    padding-left: 0;
-    border-left: 0;
-    border-top: 1px solid var(--ow-line);
-  }
-  .ow-info__about {
-    border-bottom: 0;
+  .ow-info__card {
+    padding: 1.25rem;
   }
   .ow-books {
     gap: 1rem;

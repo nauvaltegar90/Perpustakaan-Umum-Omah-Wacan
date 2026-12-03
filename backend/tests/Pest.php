@@ -120,11 +120,18 @@ function placeLoan(Member $member, array $books): Loan
 }
 
 /** Petugas menyerahkan pesanan lewat API. */
+/** Kode pengambilan yang dilihat anggota di halamannya (tes membacanya langsung dari model). */
+function pickupCode(Loan $loan): ?string
+{
+    return Loan::findOrFail($loan->id)->pickup_code;
+}
+
 function handOver(Loan $loan, ?User $staff = null): void
 {
+    $code = pickupCode($loan);
     asUser($staff ?? makeUser('librarian'));
 
-    test()->putJson("/api/loans/{$loan->id}/handover")->assertOk();
+    test()->putJson("/api/loans/{$loan->id}/handover", ['pickup_code' => $code])->assertOk();
 }
 
 /** Petugas menerima pengembalian. $rows = [['loan_item_id' => 1, 'condition' => 'damaged'], ...] */

@@ -43,13 +43,13 @@ onMounted(async () => {
     <footer class="ow-footer d-none d-md-block">
       <div class="container ow-footer__inner">
         <div>
-          <BrandMark />
+          <BrandMark inverse size="lg" />
           <p class="ow-footer__note">
             Perpustakaan umum. Pesan buku dari rumah, ambil di meja petugas.
           </p>
         </div>
         <div v-if="hours" class="ow-footer__hours">
-          <span class="text-muted">Buka setiap hari</span>
+          <span class="ow-footer__label">Buka setiap hari</span>
           <strong>{{ hours }}</strong>
         </div>
         <nav class="ow-footer__links" aria-label="Tautan bawah">
@@ -77,9 +77,9 @@ onMounted(async () => {
   }
 }
 .ow-footer {
-  background: var(--ow-surface);
-  border-top: 1px solid var(--ow-line);
-  padding: 2rem 0;
+  background: var(--ow-tarum);
+  color: #f7f4ec;
+  padding: 2.75rem 0;
 }
 .ow-footer__inner {
   display: grid;
@@ -88,8 +88,8 @@ onMounted(async () => {
   align-items: start;
 }
 .ow-footer__note {
-  margin: 0.5rem 0 0;
-  color: var(--ow-ink-soft);
+  margin: 0.75rem 0 0;
+  color: rgba(247, 244, 236, 0.78);
   font-size: 0.9rem;
   max-width: 34ch;
 }
@@ -98,16 +98,31 @@ onMounted(async () => {
   flex-direction: column;
   font-size: 0.9rem;
 }
+.ow-footer__label {
+  color: rgba(247, 244, 236, 0.78);
+}
 .ow-footer__hours strong {
   font-family: var(--ow-font-display);
   font-size: 1.35rem;
   font-weight: 600;
   font-variant-numeric: lining-nums;
+  color: #fff;
 }
 .ow-footer__links {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   font-size: 0.9rem;
+}
+.ow-footer__links a {
+  color: #f7f4ec;
+  text-decoration: none;
+}
+.ow-footer__links a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.ow-footer :focus-visible {
+  outline-color: #fff;
 }
 </style>

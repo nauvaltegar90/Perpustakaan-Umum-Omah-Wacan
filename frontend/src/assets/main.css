@@ -1,8 +1,9 @@
 /*
  * Omah Wacan — token visual.
- * Palet diambil dari batik sogan: tarum (nila) sebagai warna utama, soga (cokelat)
- * sebagai aksen, di atas "kertas" abu kehijauan. Huruf: Literata (judul) dan
- * Plus Jakarta Sans (antarmuka).
+ * Warna utama Forest Green #245B45 (diambil dari logo), soga (cokelat) sebagai aksen,
+ * di atas "kertas" abu kehijauan. Huruf: Literata (judul) dan Plus Jakarta Sans (antarmuka).
+ * Nama token "tarum" dipertahankan agar semua komponen ikut berganti dari satu tempat;
+ * isinya sekarang hijau hutan, bukan nila.
  */
 :root {
   --ow-paper: #f2f3ef;
@@ -10,9 +11,10 @@
   --ow-ink: #1e2422;
   --ow-ink-soft: #545c59;
   --ow-line: #d7dbd3;
-  --ow-tarum: #23346a;
-  --ow-tarum-dark: #1a2752;
-  --ow-tarum-tint: #e4e8f2;
+  --ow-tarum: #245b45;
+  --ow-tarum-dark: #1a4434;
+  --ow-tarum-tint: #e2ede7;
+  --ow-cream: #f4efe4;
   --ow-soga: #8a5a2b;
   --ow-daun: #2f6b3f;
   --ow-bata: #a23a2a;
@@ -36,11 +38,11 @@
   --bs-body-line-height: 1.55;
   --bs-border-color: var(--ow-line);
   --bs-primary: var(--ow-tarum);
-  --bs-primary-rgb: 35, 52, 106;
+  --bs-primary-rgb: 36, 91, 69;
   --bs-link-color: var(--ow-tarum);
-  --bs-link-color-rgb: 35, 52, 106;
+  --bs-link-color-rgb: 36, 91, 69;
   --bs-link-hover-color: var(--ow-tarum-dark);
-  --bs-link-hover-color-rgb: 26, 39, 82;
+  --bs-link-hover-color-rgb: 26, 68, 52;
   --bs-success-rgb: 47, 107, 63;
   --bs-danger-rgb: 162, 58, 42;
 }
@@ -98,9 +100,9 @@ a {
   --bs-btn-hover-border-color: var(--ow-tarum-dark);
   --bs-btn-active-bg: var(--ow-tarum-dark);
   --bs-btn-active-border-color: var(--ow-tarum-dark);
-  --bs-btn-disabled-bg: #8f97ad;
-  --bs-btn-disabled-border-color: #8f97ad;
-  --bs-btn-focus-shadow-rgb: 35, 52, 106;
+  --bs-btn-disabled-bg: #93aa9e;
+  --bs-btn-disabled-border-color: #93aa9e;
+  --bs-btn-focus-shadow-rgb: 36, 91, 69;
 }
 .btn-outline-primary {
   --bs-btn-color: var(--ow-tarum);
@@ -113,8 +115,34 @@ a {
   --bs-btn-active-border-color: var(--ow-tarum-dark);
   --bs-btn-disabled-color: var(--ow-ink-soft);
   --bs-btn-disabled-border-color: var(--ow-line);
-  --bs-btn-focus-shadow-rgb: 35, 52, 106;
+  --bs-btn-focus-shadow-rgb: 36, 91, 69;
 }
+/* Tombol "timbul": terangkat saat disorot atau dipilih lewat keyboard, turun saat ditekan. */
+.ow-lift {
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.ow-lift:hover,
+.ow-lift:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px -10px rgba(26, 68, 52, 0.5);
+}
+.ow-lift:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px -3px rgba(26, 68, 52, 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ow-lift:hover,
+  .ow-lift:focus-visible,
+  .ow-lift:active {
+    transform: none;
+  }
+}
+
 .btn-danger,
 .btn-outline-danger {
   --bs-danger: var(--ow-bata);
@@ -130,7 +158,7 @@ a {
 .form-control:focus,
 .form-select:focus {
   border-color: var(--ow-tarum);
-  box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
+  box-shadow: 0 0 0 3px rgba(36, 91, 69, 0.16);
 }
 
 .form-check-input:checked {
@@ -139,7 +167,7 @@ a {
 }
 .form-check-input:focus {
   border-color: var(--ow-tarum);
-  box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.16);
+  box-shadow: 0 0 0 3px rgba(36, 91, 69, 0.16);
 }
 
 /* ---------- Pagination ---------- */
@@ -153,7 +181,7 @@ a {
   --bs-pagination-active-bg: var(--ow-tarum);
   --bs-pagination-active-border-color: var(--ow-tarum);
   --bs-pagination-disabled-bg: transparent;
-  --bs-pagination-focus-box-shadow: 0 0 0 3px rgba(35, 52, 106, 0.2);
+  --bs-pagination-focus-box-shadow: 0 0 0 3px rgba(36, 91, 69, 0.2);
   --bs-pagination-border-radius: 6px;
 }
 .page-link {

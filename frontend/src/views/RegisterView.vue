@@ -6,6 +6,7 @@ import { useUiStore } from '@/stores/ui'
 import * as libraryInfo from '@/services/libraryInfoService'
 import { identityOptions, errorText, fieldErrors } from '@/utils/labels'
 import { emailOk, passwordOk, phoneRequiredOk, hasErrors } from '@/utils/validate'
+import CaptchaField from '@/components/CaptchaField.vue'
 
 /*
  * Daftar mandiri. Akun langsung aktif dan langsung masuk, tetapi buku baru bisa
@@ -24,14 +25,20 @@ const form = reactive({
   password: '',
   password_confirmation: '',
   identity_confirmed: false,
+  captcha_id: '',
+  captcha_answer: '',
 })
+const captcha = ref(null)
 const errs = ref({})
 const formError = ref('')
 const busy = ref(false)
 const show = ref(false)
 
 const info = ref(null)
-const dotted = (t) => String(t ?? '').slice(0, 5).replace(':', '.')
+const dotted = (t) =>
+  String(t ?? '')
+    .slice(0, 5)
+    .replace(':', '.')
 onMounted(async () => {
   try {
     info.value = await libraryInfo.get()
@@ -54,8 +61,9 @@ function validate() {
     e.password = 'Kata sandi minimal 8 karakter dan harus memuat huruf dan angka.'
   if (form.password !== form.password_confirmation)
     e.password_confirmation = 'Konfirmasi kata sandi tidak sama.'
-  if (!form.identity_confirmed)
-    e.identity_confirmed = 'Centang pernyataan ini untuk melanjutkan.'
+  if (!form.identity_confirmed) e.identity_confirmed = 'Centang pernyataan ini untuk melanjutkan.'
+  if (!form.captcha_answer.trim())
+    e.captcha_answer = captcha.value?.emptyMessage ?? 'Selesaikan CAPTCHA dulu.'
   errs.value = e
   return !hasErrors(e)
 }
@@ -74,12 +82,18 @@ async function submit() {
       email: form.email.trim(),
       phone: form.phone.trim(),
       address: form.address.trim() || null,
+      captcha_answer: form.captcha_answer.trim(),
     })
     ui.pushToast('success', `Pendaftaran berhasil. Nomor anggotamu ${user.member?.member_number}.`)
-    router.push({ name: 'member-home' })
+    // Area anggota baru terbuka setelah kode dari email dimasukkan.
+    router.push({ name: user.email_verified === false ? 'verify-email' : 'member-home' })
   } catch (err) {
-    errs.value = fieldErrors(err)
+    const fe = fieldErrors(err)
+    if (fe.captcha_id && !fe.captcha_answer) fe.captcha_answer = fe.captcha_id
+    errs.value = fe
     if (!err.handled && !hasErrors(errs.value)) formError.value = errorText(err)
+    // Soal sudah terpakai di percobaan ini, jadi selalu diganti.
+    captcha.value?.refresh()
   } finally {
     busy.value = false
   }
@@ -236,12 +250,19 @@ async function submit() {
           <div v-if="errs.identity_confirmed" class="ow-error">{{ errs.identity_confirmed }}</div>
         </div>
 
+        <CaptchaField
+          ref="captcha"
+          v-model="form.captcha_answer"
+          v-model:id="form.captcha_id"
+          input-id="rcaptcha"
+          :error="errs.captcha_answer"
+          class="ow-reg__captcha"
+        />
+
         <button type="submit" class="btn btn-primary ow-reg__submit" :disabled="busy">
           <span v-if="busy" class="spinner-border spinner-border-sm"></span>Daftar
         </button>
-        <p class="ow-reg__login">
-          Sudah punya akun? <RouterLink to="/login">Login</RouterLink>
-        </p>
+        <p class="ow-reg__login">Sudah punya akun? <RouterLink to="/login">Login</RouterLink></p>
       </form>
 
       <aside class="ow-reg__aside" aria-labelledby="after-title">
@@ -361,6 +382,9 @@ async function submit() {
 }
 .ow-pledge.is-invalid {
   box-shadow: inset 0 0 0 1px var(--ow-bata);
+}
+.ow-reg__captcha {
+  margin-bottom: 1.25rem;
 }
 .ow-reg__submit {
   width: 100%;

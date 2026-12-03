@@ -24,6 +24,8 @@ class MemberService
                 'email' => $data['email'],
                 'password' => $data['password'],
                 'role' => User::ROLE_MEMBER,
+                // Daftar mandiri: email dibuktikan dulu lewat OTP. Didaftarkan petugas: langsung terverifikasi.
+                'email_verified_at' => $staff ? now() : null,
             ]);
             $user->save();
 

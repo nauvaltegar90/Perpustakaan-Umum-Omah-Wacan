@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Loan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -16,6 +17,13 @@ class LoanResource extends JsonResource
             'is_late' => $this->is_late,
             'reserved_at' => $this->reserved_at->toIso8601String(),
             'pickup_deadline' => $this->pickup_deadline->toIso8601String(),
+            // Hanya untuk pemilik pesanan yang belum diambil. Petugas tidak pernah melihatnya,
+            // karena kode adalah bukti dari pihak anggota.
+            'pickup_code' => $this->when(
+                $this->status === Loan::STATUS_RESERVED && $request->user()?->id === $this->member->user_id,
+                fn () => $this->pickup_code,
+            ),
+            'pickup_method' => $this->pickup_method,
             'borrowed_at' => $this->borrowed_at?->toDateString(),
             'due_date' => $this->due_date?->toDateString(),
             'completed_at' => $this->completed_at?->toDateString(),

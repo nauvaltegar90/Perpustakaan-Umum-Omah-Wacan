@@ -72,21 +72,22 @@ test('registration is rate limited per IP', function () {
 test('an unverified member may order but the books are not handed over without an identity check', function () {
     $member = makeMember([], ['identity_verified_at' => null, 'identity_type' => 'ktp']);
     $loan = placeLoan($member, [makeBook()]);
+    $code = pickupCode($loan);
     $staff = makeUser('librarian');
     asUser($staff);
 
-    $this->putJson("/api/loans/{$loan->id}/handover")
+    $this->putJson("/api/loans/{$loan->id}/handover", ['pickup_code' => $code])
         ->assertUnprocessable()
         ->assertJsonPath('code', 'IDENTITY_CHECK_REQUIRED');
 
-    $this->putJson("/api/loans/{$loan->id}/handover", ['identity_type' => 'ktp'])
+    $this->putJson("/api/loans/{$loan->id}/handover", ['pickup_code' => $code, 'identity_type' => 'ktp'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['identity_checked']);
 
     expect($loan->refresh()->status)->toBe(Loan::STATUS_RESERVED);
 
     $this->putJson("/api/loans/{$loan->id}/handover", [
-        'identity_type' => 'kia', 'identity_checked' => true,
+        'pickup_code' => $code, 'identity_type' => 'kia', 'identity_checked' => true,
     ])
         ->assertOk()
         ->assertJsonPath('data.status', 'borrowed')

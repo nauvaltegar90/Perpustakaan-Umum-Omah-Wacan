@@ -121,7 +121,7 @@ test('S-06 hand over starts the loan and leaves the stock untouched', function (
     $librarian = makeUser('librarian');
 
     asUser($librarian);
-    $this->putJson("/api/loans/{$loan->id}/handover")
+    $this->putJson("/api/loans/{$loan->id}/handover", ['pickup_code' => pickupCode($loan)])
         ->assertOk()
         ->assertJsonPath('data.status', 'borrowed');
 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as loanService from '@/services/loanService'
 import * as settingService from '@/services/settingService'
@@ -116,14 +116,39 @@ watch(
   (l) => Object.assign(idCheck, { type: l?.member?.identity_type ?? '', checked: false }),
 )
 
+// Kode pengambilan dari anggota. Petugas tidak bisa melihat kodenya; hanya mencocokkan.
+const pickup = reactive({ code: '', skipped: false })
+const pickupReady = computed(
+  () => pickup.skipped || pickup.code.replace(/[^a-z0-9]/gi, '').length >= 4,
+)
+const handoverBlocked = computed(
+  () => !pickupReady.value || (needsIdCheck.value && (!idCheck.type || !idCheck.checked)),
+)
+watch(
+  () => modal.type,
+  async (t) => {
+    if (t !== 'handover') return
+    Object.assign(pickup, { code: '', skipped: false })
+    await nextTick()
+    document.getElementById('pcode')?.focus()
+  },
+)
+// Alat pemindai QR/barcode mengetik kode lalu menekan Enter.
+function handoverOnEnter() {
+  if (!handoverBlocked.value && !busy.value) doHandover()
+}
+
 async function doHandover() {
   const name = modal.loan.member?.name
-  const identity = needsIdCheck.value
-    ? { identity_type: idCheck.type, identity_checked: idCheck.checked }
-    : {}
+  const payload = {
+    ...(pickup.skipped ? { pickup_code_skipped: true } : { pickup_code: pickup.code.trim() }),
+    ...(needsIdCheck.value
+      ? { identity_type: idCheck.type, identity_checked: idCheck.checked }
+      : {}),
+  }
   if (
     await run(
-      () => loanService.handover(modal.loan.id, identity),
+      () => loanService.handover(modal.loan.id, payload),
       (loan) => `Buku diserahkan ke ${name}. Batas kembali ${formatDate(loan.due_date)}.`,
     )
   )
@@ -299,7 +324,7 @@ const emptyText = computed(
       title="Serahkan buku"
       confirm-text="Serahkan"
       :busy="busy"
-      :confirm-disabled="needsIdCheck && (!idCheck.type || !idCheck.checked)"
+      :confirm-disabled="handoverBlocked"
       @confirm="doHandover"
       @cancel="close"
     >
@@ -313,6 +338,33 @@ const emptyText = computed(
         <ul>
           <li v-for="i in modal.loan.items" :key="i.id">{{ i.book.title }}</li>
         </ul>
+        <fieldset class="ow-pickcheck">
+          <legend>Kode pengambilan</legend>
+          <label for="pcode" class="form-label">
+            Minta anggota menyebutkan atau menunjukkan kode di halaman pesanannya.
+          </label>
+          <input
+            id="pcode"
+            v-model="pickup.code"
+            class="form-control ow-pickcheck__input"
+            placeholder="OW-XXXX"
+            maxlength="20"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            :disabled="pickup.skipped"
+            @keydown.enter.prevent="handoverOnEnter"
+          />
+          <div class="form-check mt-2">
+            <input id="pskip" v-model="pickup.skipped" type="checkbox" class="form-check-input" />
+            <label for="pskip" class="form-check-label">
+              Anggota tidak membawa kode. Pesanan ini sudah saya cek lewat akun anggota.
+            </label>
+          </div>
+          <p v-if="pickup.skipped" class="ow-pickcheck__note">
+            Penyerahan tanpa kode dicatat atas nama Anda.
+          </p>
+        </fieldset>
         <fieldset v-if="needsIdCheck" class="ow-idcheck">
           <legend>Cek kartu identitas</legend>
           <p>
@@ -570,6 +622,46 @@ const emptyText = computed(
   font-weight: 700;
   color: var(--ow-soga);
   margin-bottom: 0.35rem;
+}
+.ow-pickcheck {
+  margin: 0.25rem 0 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--ow-tarum);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--ow-tarum-tint);
+}
+.ow-pickcheck legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ow-tarum);
+  margin-bottom: 0.35rem;
+}
+.ow-pickcheck .form-label {
+  clear: both;
+  font-size: 0.9rem;
+  color: var(--ow-ink-soft);
+}
+.ow-pickcheck__input {
+  max-width: 14rem;
+  font-family: var(--ow-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ow-pickcheck__input::placeholder {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.ow-pickcheck__note {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ow-soga);
+  font-weight: 600;
 }
 .ow-idcheck p {
   clear: both;
