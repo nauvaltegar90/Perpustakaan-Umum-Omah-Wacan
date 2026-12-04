@@ -277,7 +277,7 @@ const emptyText = computed(
 
 <template>
   <div>
-    <PageHeader title="Peminjaman" :crumbs="[{ label: 'Panel', to: '/panel/dashboard' }, { label: 'Peminjaman' }]">
+    <PageHeader title="Peminjaman" card :crumbs="[{ label: 'Panel', to: '/panel/dashboard' }, { label: 'Peminjaman' }]">
       <template #lede>{{ lede }}</template>
     </PageHeader>
 

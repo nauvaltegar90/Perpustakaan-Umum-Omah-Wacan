@@ -285,7 +285,7 @@ async function doDelCat() {
 
 <template>
   <div>
-    <PageHeader title="Buku" :crumbs="[{ label: 'Panel', to: '/panel/dashboard' }, { label: 'Buku' }]">
+    <PageHeader title="Buku" card :crumbs="[{ label: 'Panel', to: '/panel/dashboard' }, { label: 'Buku' }]">
       <template #lede>{{ lede }}</template>
       <template #actions>
         <button v-if="auth.isAdmin" class="btn btn-outline-primary" @click="openCats">
