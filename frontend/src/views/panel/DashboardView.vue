@@ -65,7 +65,7 @@ const detailLink = (l) => ({ name: 'panel-loans', query: { status: l.status === 
 
 <template>
   <div>
-    <PageHeader :title="greeting">
+    <PageHeader :title="greeting" card>
       <template v-if="stats" #lede>{{ lede }}</template>
       <template #actions>
         <RouterLink :to="{ name: 'panel-loans', query: { status: 'reserved' } }" class="btn btn-primary">
@@ -141,21 +141,24 @@ const detailLink = (l) => ({ name: 'panel-loans', query: { status: l.status === 
 </template>
 
 <style scoped>
+/* Empat ringkasan: masing-masing kartu sendiri. */
 .ow-figs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-block: 1px solid var(--ow-line);
+  gap: 1rem;
 }
 .ow-figlink {
   display: block;
-  padding: 1.4rem 1.25rem 1.4rem 0;
+  padding: 1.25rem 1.25rem 1.35rem;
   color: inherit;
   text-decoration: none;
-  border-radius: 6px;
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-line);
+  border-radius: 8px;
+  transition: border-color 0.15s ease;
 }
-.ow-figlink + .ow-figlink {
-  padding-left: 1.25rem;
-  border-left: 1px solid var(--ow-line);
+.ow-figlink:hover {
+  border-color: var(--ow-tarum);
 }
 .ow-figlink:hover :deep(.ow-figure__label) {
   text-decoration: underline;
@@ -164,12 +167,10 @@ const detailLink = (l) => ({ name: 'panel-loans', query: { status: l.status === 
   .ow-figs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ow-figlink:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .ow-figlink:nth-child(n + 3) {
-    border-top: 1px solid var(--ow-line);
+}
+@media (max-width: 419.98px) {
+  .ow-figs {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .ow-sectionhead {

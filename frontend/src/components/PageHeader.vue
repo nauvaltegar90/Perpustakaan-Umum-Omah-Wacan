@@ -10,11 +10,12 @@ import { RouterLink } from 'vue-router'
 defineProps({
   title: { type: String, required: true },
   crumbs: { type: Array, default: () => [] }, // [{ label, to? }]
+  card: Boolean, // bungkus jejak lokasi, judul, lede, dan aksi dalam satu kartu
 })
 </script>
 
 <template>
-  <header class="ow-pagehead">
+  <header class="ow-pagehead" :class="{ 'ow-pagehead--card': card }">
     <nav v-if="crumbs.length" class="ow-pagehead__crumbs" aria-label="Lokasi halaman">
       <ol>
         <li v-for="(c, i) in crumbs" :key="i">
@@ -36,6 +37,18 @@ defineProps({
 <style scoped>
 .ow-pagehead {
   margin-bottom: 1.75rem;
+}
+.ow-pagehead--card {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-line);
+  border-radius: 8px;
+}
+@media (max-width: 575.98px) {
+  .ow-pagehead--card {
+    padding: 1rem;
+  }
 }
 .ow-pagehead__crumbs ol {
   display: flex;
