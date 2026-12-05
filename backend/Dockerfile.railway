@@ -1,0 +1,33 @@
+# Image produksi untuk Railway (coba-coba). Dockerfile biasa tetap untuk pengembangan lokal.
+# Railway memakai file ini lewat variabel RAILWAY_DOCKERFILE_PATH=Dockerfile.railway
+# dengan Root Directory = backend.
+FROM php:8.3.36-cli
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git unzip libzip-dev \
+ && docker-php-ext-install pdo_mysql bcmath zip opcache \
+ && rm -rf /var/lib/apt/lists/*
+
+# php.ini produksi (galat tidak ditampilkan ke pengunjung) + zona waktu.
+RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini \
+ && echo "date.timezone=Asia/Jakarta" > /usr/local/etc/php/conf.d/timezone.ini \
+ && printf "upload_max_filesize=4M\npost_max_size=8M\n" > /usr/local/etc/php/conf.d/uploads.ini
+
+COPY --from=composer:2.11.2 /usr/bin/composer /usr/bin/composer
+
+ENV TZ=Asia/Jakarta \
+    COMPOSER_ALLOW_SUPERUSER=1
+WORKDIR /app
+
+# Dependensi dulu (lapisan cache), tanpa paket pengembangan.
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+
+COPY . .
+RUN composer dump-autoload --optimize --no-dev --no-interaction \
+ && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views \
+             storage/logs storage/app/private bootstrap/cache \
+ && sed -i 's/\r$//' scripts/railway-start.sh
+
+EXPOSE 8000
+CMD ["sh", "scripts/railway-start.sh"]

@@ -1,4 +1,17 @@
+# Tidak ikut ke image Docker (Dockerfile.railway). Rahasia dan file lokal tidak boleh masuk image.
 .env
+.env.*
+!.env.example
 vendor
 node_modules
 .git
+*.zip
+.phpunit.cache
+.phpunit.result.cache
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/private/*
+bootstrap/cache/*.php
+tests
